@@ -10,7 +10,8 @@ Metric types used:
 - Histograms: request latency, predicted fares and durations, model-server latency.
 - Summaries: request payload size and predict runtime (``_sum`` / ``_count``, as in ai_app.py).
 - Gauges: pipeline state read from report files and the database (drift statistics, test
-  metrics, stage status/duration/throughput, live MAE from rider feedback, the job queue),
+  metrics, stage status/duration/throughput, live MAE from rider feedback, the job queue,
+  the Flex Fare share per month),
   refreshed every 5 seconds by a background thread (``StatusRefresher``).
 """
 
@@ -114,6 +115,11 @@ LIVE_FEEDBACK_COUNT = Gauge(
     "farecast_live_feedback_count", "Feedback records in the live MAE window"
 )
 JOBS = Gauge("farecast_pipeline_jobs", "Pipeline jobs by status", ["status"])
+OUT_OF_SCOPE_SHARE = Gauge(
+    "farecast_out_of_scope_share",
+    "Share of a month's raw trips that are out of scope (Flex Fare, payment_type 0)",
+    ["month"],
+)
 JOB_STATES = ("queued", "running", "succeeded", "failed")
 
 _servers_started: set[int] = set()
@@ -202,6 +208,17 @@ class StatusRefresher:
         live = self.store.live_mae(self.live_window)
         LIVE_FEEDBACK_COUNT.set(float(live["count"]))
         LIVE_FARE_MAE.set(float(live["fare_mae"]) if live["fare_mae"] is not None else math.nan)
+
+        quality = (self.pipeline.report("data_quality") or {}).get("months") or {}
+        self._set_labelled(
+            "out_of_scope",
+            OUT_OF_SCOPE_SHARE,
+            {
+                m: float(r["out_of_scope_share"])
+                for m, r in quality.items()
+                if r.get("out_of_scope_share") is not None
+            },
+        )
 
         counts = self.store.job_status_counts()
         self._set_labelled("jobs", JOBS, {s: float(counts.get(s, 0)) for s in JOB_STATES})

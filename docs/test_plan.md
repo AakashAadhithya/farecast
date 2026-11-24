@@ -80,6 +80,45 @@ the working directory.
 | M03 | slow answer | post-deployment check | latency over the limit fails |
 | M04 | automatic rollback | release safety | `@champion` back to the old version, old version restarted, rollback counter +1 |
 | M05 | no rollback without history | release safety | first start and passing deploys never move aliases |
+| I01 | validate rejects bad rows | data quality | each injected defect rejected under its rule; clean rows pass all rules; payment_type not written |
+| I02 | schema change between years | data engineering | 2024 and 2025 files produce identical schemas; 2025 fee kept |
+| I03 | missing required column | schema check | DataValidationError |
+| I04 | featurize | data engineering | non-empty splits, test strictly after train, artifacts saved |
+| I05 | pyfunc round trip | packaging, traceability | reloaded MLflow model predicts raw requests and returns its `model_run_id` |
+| I06 | signature check | packaging | wrong column names rejected |
+| I07 | explain parameter | packaging | `params={"explain": false}` honoured |
+| I08 | Flex Fare scope and duplicates | data quality | Flex Fare rows counted as out of scope (not rejected); duplicates dropped and counted; reject rate on in-scope rows; without the scope rule they inflate the rate |
+| I09 | expectations checkpoint | data validation | clean output passes `trips_hard`; broken zone/fare fails it; tight soft bound only warns; Data Docs built |
+| B01 | health | API | status ok, model server up |
+| B02 | zones | API | zones listed; 264/265 excluded |
+| B03 | predict | API | estimate, range, explanation, model version, request ID |
+| B04 | local time sent to model | API | offset converted before calling the model |
+| B05 | invalid inputs (4 cases) | API validation | 422 naming the field |
+| B06 | model down | error handling | 503 with a friendly message |
+| B07 | feedback | API | error computed, live MAE updated; 404 unknown ID; 422 implausible fare |
+| B08 | admin auth | security | 401 without/with wrong key; header and Bearer accepted |
+| B09 | job queue lifecycle | pipeline control | queue → 409 duplicate → claim → 204 empty → complete |
+| B10 | drift alert | automated retraining | one retrain job per alert; repeats and other alerts create none |
+| B11 | rollback | model management | champion and previous swapped |
+| B12 | pipeline status | console | DAG edges from dvc.yaml, stage status, drift report, data window |
+| B13 | metrics | monitoring | counters, histograms, Summaries (`_sum`/`_count`), per-client counter (session ID or IP), refreshed pipeline gauges incl. the Flex Fare share per month; no `/metrics` on the API |
+| B14 | model client errors | error handling | timeout → 503, model 4xx → 422, malformed → 502 |
+| B15 | version from the answering run | traceability | `model_version` follows the served `model_run_id`, not the alias |
+| B16 | run → version lookup | traceability | one `model-versions/search?filter=run_id='…'` call per run, then cached |
+| B17 | metrics port | monitoring | `start_http_server` serves the metrics on `METRICS_PORT` |
+| B18 | stale gauge labels | monitoring | a feature that leaves the drift report leaves the metrics |
+| B19 | Data Docs | data validation | `/data-docs/` 404 before validate, HTML after |
+| B20 | import side effects | packaging | importing `farecast_api.main` creates no files in the working directory |
+| F01 | estimator form | UI | zones listed (searchable); a message asks for both areas |
+| F02 | estimate end to end | UI | one REST call with zone IDs, NYC time and passengers; fare, time, ranges, "Why this price" chart, model version |
+| F03 | API error | UI error handling | readable message, no result |
+| F04 | feedback form | UI | missing fare explained; feedback sent; confirmation with the error |
+| F05 | console | pipeline visualisation | DAG coloured by status with durations and rows/s; failed stage reported; data quality with out-of-scope, duplicates and expectations; PSI chart; drift reasons |
+| F06 | console actions | security, pipeline control | job buttons need the operator key; month job and rollback sent with the key |
+| F07 | manual page | user manual | docs/user_manual.md shown |
+| F08 | navigation | UI | app opens on the estimator |
+| F09 | REST client | loose coupling, error handling | `X-Client-Id` on every call, `X-API-Key` on admin calls, friendly messages for 401/422/connection/500 |
+| F10 | pipeline graph builder | pipeline visualisation | DOT with edges, status colours, durations and error tooltips |
 | A01 | accuracy criteria | AC-1, AC-2, AC-3 | real test metrics meet params.yaml targets |
 | A02 | backend latency | AC-4 | p95 < 500 ms over 200 requests |
 | A03 | data quality gate | AC-5 | every month's reject rate ≤ gate |

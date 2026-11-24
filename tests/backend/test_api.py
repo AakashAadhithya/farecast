@@ -89,6 +89,16 @@ def project(tmp_path, zones):
             }
         )
     )
+    (tmp_path / "reports" / "data_quality.json").write_text(
+        json.dumps(
+            {
+                "months": {
+                    "2024-01": {"out_of_scope_share": 0.0473, "reject_rate": 0.06},
+                    "2025-03": {"out_of_scope_share": 0.2211, "reject_rate": 0.08},
+                }
+            }
+        )
+    )
     (tmp_path / "reports" / "metrics.json").write_text(
         json.dumps({"fare": {"mae": 3.1}, "duration": {"mae": 4.2}})
     )
@@ -319,6 +329,8 @@ def test_b13_metrics_exposed_for_prometheus(client):
         'farecast_pipeline_stage_throughput_rows_per_second{stage="validate"} 100.0',
         'farecast_model_test_mae{target="fare"} 3.1',
         'farecast_pipeline_jobs{status="queued"} 0.0',
+        'farecast_out_of_scope_share{month="2024-01"} 0.0473',
+        'farecast_out_of_scope_share{month="2025-03"} 0.2211',
     ):
         assert name in text, name
     assert client.get("/metrics").status_code == 404  # metrics live on their own port now

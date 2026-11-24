@@ -120,7 +120,9 @@ side evolve on its own. The tools are the ones taught in DA3408; see
 - **Prometheus metrics everywhere**: backend (traffic, latency, errors, predicted values,
   model-server latency/errors, feedback, jobs, payload size and predict runtime as Summaries,
   calls per client), model server (up, version, reloads, crashes, automatic rollbacks), MLflow
-  server, host (node-exporter). The backend serves its metrics on a separate port (18000) with
+  server, host (node-exporter), and the Flex Fare share per month (4.7% in January 2024, 22%
+  in March 2025, the largest real change in the data). The backend serves its metrics on a
+  separate port (18000) with
   `start_http_server`; pipeline results are copied into plain gauges every 5 seconds by a
   background thread.
 - **Client label.** API calls are counted per client: the Streamlit session ID sent as

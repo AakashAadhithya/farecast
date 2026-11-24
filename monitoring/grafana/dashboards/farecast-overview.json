@@ -6,7 +6,7 @@
   ],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 2,
+  "version": 3,
   "refresh": "10s",
   "time": {
     "from": "now-1h",
@@ -2083,6 +2083,69 @@
       ]
     },
     {
+      "id": 40,
+      "type": "bargauge",
+      "title": "Flex Fare share per month (out of scope)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Share of each month's raw trips that are Flex Fare (payment_type 0: pre-arranged, no passenger count or rate code). The validate stage sets them aside as out of scope. It grew from 4.7% in January 2024 to 22% in March 2025, the biggest real change in the data. y: share of the month's raw rows (linear, 0-100 %).",
+      "gridPos": {
+        "x": 0,
+        "y": 49,
+        "w": 24,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "farecast_out_of_scope_share",
+          "legendFormat": "{{month}}",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "decimals": 1,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#0072B2"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#0072B2",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "vertical",
+        "displayMode": "basic",
+        "showUnfilled": true,
+        "valueMode": "text",
+        "namePlacement": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
       "type": "row",
       "title": "Pipeline",
       "id": 26,
@@ -2091,7 +2154,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 49
+        "y": 56
       },
       "panels": []
     },
@@ -2108,7 +2171,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 50
+        "y": 57
       },
       "fieldConfig": {
         "defaults": {
@@ -2164,7 +2227,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 50
+        "y": 57
       },
       "fieldConfig": {
         "defaults": {
@@ -2220,7 +2283,7 @@
         "h": 8,
         "w": 5,
         "x": 16,
-        "y": 50
+        "y": 57
       },
       "fieldConfig": {
         "defaults": {
@@ -2281,7 +2344,7 @@
         "h": 8,
         "w": 3,
         "x": 21,
-        "y": 50
+        "y": 57
       },
       "fieldConfig": {
         "defaults": {
@@ -2333,7 +2396,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 58
+        "y": 65
       },
       "panels": []
     },
@@ -2350,7 +2413,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 59
+        "y": 66
       },
       "fieldConfig": {
         "defaults": {
@@ -2409,7 +2472,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 59
+        "y": 66
       },
       "fieldConfig": {
         "defaults": {
@@ -2468,7 +2531,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 59
+        "y": 66
       },
       "fieldConfig": {
         "defaults": {

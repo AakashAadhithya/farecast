@@ -168,6 +168,7 @@ from report files and the database every 5 seconds by a background thread.
 | `farecast_pipeline_stage_success`, `..._duration_seconds`, `..._throughput_rows_per_second` | gauge | stage |
 | `farecast_live_fare_mae` (NaN without feedback), `farecast_live_feedback_count` | gauge | |
 | `farecast_pipeline_jobs` | gauge | status |
+| `farecast_out_of_scope_share` | gauge | month (from `reports/data_quality.json`) |
 
 ## 3. Model server API (MLflow scoring protocol)
 
