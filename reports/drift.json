@@ -1,5 +1,5 @@
 {
-  "incoming_month": "2024-06",
+  "incoming_month": "2025-01",
   "train_months": [
     "2024-01",
     "2024-02",
@@ -9,45 +9,47 @@
     "2024-06"
   ],
   "model_version": "2",
-  "generated_at": "2026-11-24T10:55:07+00:00",
-  "incoming_rows": 300007,
+  "generated_at": "2026-11-24T10:57:37+00:00",
+  "incoming_rows": 299400,
   "feature_psi": {
-    "pickup_hour": 0.0008,
-    "pickup_dow": 0.0054,
-    "passenger_count": 0.0002,
-    "pu_borough": 0.0001,
-    "do_borough": 0.0001,
-    "pair_median_distance": 0.0001
+    "pickup_hour": 0.0042,
+    "pickup_dow": 0.0092,
+    "passenger_count": 0.0038,
+    "pu_borough": 0.0016,
+    "do_borough": 0.0014,
+    "pair_median_distance": 0.0056
   },
-  "max_feature_psi": 0.0054,
+  "max_feature_psi": 0.0092,
   "target_ks": {
-    "fare": 0.0038,
-    "duration": 0.0046
+    "fare": 0.0433,
+    "duration": 0.0687
   },
   "target_shift": {
     "fare": {
       "train_median": 18.2,
-      "incoming_median": 18.2
+      "incoming_median": 17.55
     },
     "duration": {
       "train_median": 12.517,
-      "incoming_median": 12.567
+      "incoming_median": 11.2
     }
   },
   "performance": {
     "fare": {
-      "incoming_mae": 2.7099,
+      "incoming_mae": 2.4722,
       "test_mae": 2.9266,
-      "mae_increase": -0.074
+      "mae_increase": -0.1553
     },
     "duration": {
-      "incoming_mae": 3.6488,
+      "incoming_mae": 3.3812,
       "test_mae": 4.1233,
-      "mae_increase": -0.1151
+      "mae_increase": -0.18
     }
   },
-  "drift_detected": false,
-  "reasons": [],
+  "drift_detected": true,
+  "reasons": [
+    "KS statistic of duration = 0.0687 > 0.064"
+  ],
   "thresholds": {
     "psi": 0.025,
     "ks": 0.064,
