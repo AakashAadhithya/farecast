@@ -1,27 +1,27 @@
 {
   "decision": "promoted",
-  "reason": "no champion yet",
-  "model_version": "1",
+  "reason": "fare MAE 2.392 <= champion 2.423",
+  "model_version": "2",
   "challenger_alias": "challenger",
-  "champion_version_before": null,
-  "champion_fare_mae": null,
-  "challenger_fare_mae": 2.9266,
+  "champion_version_before": "1",
+  "champion_fare_mae": 2.4227,
+  "challenger_fare_mae": 2.3924,
   "acceptance": {
     "fare_mae": {
-      "value": 2.9266,
+      "value": 2.3924,
       "threshold": 3.5,
       "passed": true
     },
     "duration_mae": {
-      "value": 4.1233,
+      "value": 3.031,
       "threshold": 5.0,
       "passed": true
     },
     "fare_interval_coverage": {
-      "value": 0.7725,
+      "value": 0.8022,
       "threshold": 0.75,
       "passed": true
     }
   },
-  "decided_at": "2026-11-24T14:08:38+00:00"
+  "decided_at": "2026-11-24T19:23:36+00:00"
 }

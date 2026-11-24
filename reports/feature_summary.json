@@ -1,26 +1,26 @@
 {
-  "window_rows": 17138612,
+  "window_rows": 17214189,
   "rows_per_split": {
-    "train": 15818305,
-    "test": 653344,
-    "valid": 666963
+    "train": 15957165,
+    "test": 642764,
+    "valid": 614260
   },
   "sampled_rows": {
-    "train": 1501047,
-    "valid": 199894,
-    "test": 199724
+    "train": 1500038,
+    "valid": 200399,
+    "test": 199938
   },
-  "zone_pairs": 13497,
+  "zone_pairs": 13595,
   "train_trips_covered_by_pair_stats": 0.9988,
   "train_months": [
-    "2024-01",
     "2024-02",
     "2024-03",
     "2024-04",
     "2024-05",
-    "2024-06"
+    "2024-06",
+    "2025-01"
   ],
-  "valid_start": "2024-06-17",
-  "test_start": "2024-06-24",
-  "window_end": "2024-06-30"
+  "valid_start": "2025-01-18",
+  "test_start": "2025-01-25",
+  "window_end": "2025-01-31"
 }

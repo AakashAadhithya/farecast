@@ -190,4 +190,4 @@ URLs are configuration, so the same code could run distributed.
 | A new model is broken in serving | post-deployment smoke test with automatic rollback |
 | Model server restarting during a swap | backend returns a clear 503 message; the app asks the user to retry |
 | Library version mismatch between training and serving | exact pins in requirements files; the model logs its own requirements |
-| VM memory | Spark driver memory (5 GB), sample sizes and one model-server worker are parameters |
+| VM memory | Spark driver memory (4 GB: 5 GB was OOM-killed with all services running on the 12 GB VM), sample sizes and one model-server worker are parameters; Spark spills to `data/spark_tmp` on disk |

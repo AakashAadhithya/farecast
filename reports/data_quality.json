@@ -31,7 +31,7 @@
       ],
       "column_count": 19,
       "expectations": {
-        "rows_checked": 99758,
+        "rows_checked": 100317,
         "hard": {
           "success": true,
           "evaluated": 18,
@@ -148,7 +148,7 @@
       ],
       "column_count": 19,
       "expectations": {
-        "rows_checked": 100239,
+        "rows_checked": 100238,
         "hard": {
           "success": true,
           "evaluated": 18,
@@ -226,7 +226,7 @@
       ],
       "column_count": 19,
       "expectations": {
-        "rows_checked": 100199,
+        "rows_checked": 100200,
         "hard": {
           "success": true,
           "evaluated": 18,
@@ -263,7 +263,7 @@
       "missing_optional": [],
       "column_count": 20,
       "expectations": {
-        "rows_checked": 100376,
+        "rows_checked": 100167,
         "hard": {
           "success": true,
           "evaluated": 18,

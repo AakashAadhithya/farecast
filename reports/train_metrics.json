@@ -1,61 +1,61 @@
 {
   "fare": {
     "selected_model": "lightgbm",
-    "valid_mae": 2.634,
-    "valid_rmse": 4.3892,
-    "valid_r2": 0.9372,
-    "fit_seconds": 81.11
+    "valid_mae": 2.3993,
+    "valid_rmse": 4.019,
+    "valid_r2": 0.9378,
+    "fit_seconds": 39.99
   },
   "duration": {
     "selected_model": "lightgbm",
-    "valid_mae": 3.4864,
-    "valid_rmse": 5.4363,
-    "valid_r2": 0.8223,
-    "fit_seconds": 98.26
+    "valid_mae": 2.9808,
+    "valid_rmse": 4.5851,
+    "valid_r2": 0.7973,
+    "fit_seconds": 26.98
   },
   "valid_interval_coverage": {
-    "fare": 0.8004,
-    "duration": 0.8001
+    "fare": 0.8005,
+    "duration": 0.8002
   },
   "candidates": {
     "fare": {
       "pair_median": {
-        "valid_mae": 2.9469,
-        "valid_rmse": 4.7636,
-        "valid_r2": 0.9261,
+        "valid_mae": 2.6748,
+        "valid_rmse": 4.2339,
+        "valid_r2": 0.931,
         "fit_seconds": 0.06
       },
       "ridge": {
-        "valid_mae": 2.9908,
-        "valid_rmse": 4.682,
-        "valid_r2": 0.9286,
-        "fit_seconds": 0.76
+        "valid_mae": 2.5951,
+        "valid_rmse": 4.1193,
+        "valid_r2": 0.9347,
+        "fit_seconds": 0.32
       },
       "lightgbm": {
-        "valid_mae": 2.634,
-        "valid_rmse": 4.3892,
-        "valid_r2": 0.9372,
-        "fit_seconds": 81.11
+        "valid_mae": 2.3993,
+        "valid_rmse": 4.019,
+        "valid_r2": 0.9378,
+        "fit_seconds": 39.99
       }
     },
     "duration": {
       "pair_median": {
-        "valid_mae": 4.2367,
-        "valid_rmse": 6.7354,
-        "valid_r2": 0.7273,
-        "fit_seconds": 0.09
+        "valid_mae": 3.61,
+        "valid_rmse": 5.3266,
+        "valid_r2": 0.7265,
+        "fit_seconds": 0.08
       },
       "ridge": {
-        "valid_mae": 4.3655,
-        "valid_rmse": 6.5608,
-        "valid_r2": 0.7412,
-        "fit_seconds": 1.05
+        "valid_mae": 3.4417,
+        "valid_rmse": 5.1144,
+        "valid_r2": 0.7478,
+        "fit_seconds": 0.36
       },
       "lightgbm": {
-        "valid_mae": 3.4864,
-        "valid_rmse": 5.4363,
-        "valid_r2": 0.8223,
-        "fit_seconds": 98.26
+        "valid_mae": 2.9808,
+        "valid_rmse": 4.5851,
+        "valid_r2": 0.7973,
+        "fit_seconds": 26.98
       }
     }
   }
