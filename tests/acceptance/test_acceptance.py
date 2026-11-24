@@ -63,6 +63,11 @@ def test_a02_backend_latency(tmp_path, zones):
 
 
 def test_a03_data_quality_gate():
-    """AC-5: every month's reject rate is within the data quality gate."""
+    """AC-5/AC-8: every month's in-scope reject rate is within the gate and every month
+    passed the hard Great Expectations suite."""
     dq, gate = _load("data_quality.json"), _params()["validate"]["max_reject_rate"]
     assert all(m["reject_rate"] <= gate for m in dq["months"].values())
+    assert all(
+        m.get("expectations", {}).get("hard", {}).get("success", True)
+        for m in dq["months"].values()
+    )

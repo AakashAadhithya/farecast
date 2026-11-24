@@ -1,13 +1,15 @@
 # FareCast low-level design
 
 This document specifies every interface between blocks: the backend REST API used by the
-frontend and the worker, the model server API used by the backend, and the files the pipeline
-exchanges. The live, generated version of the backend specification is at
-`http://localhost:8000/docs` (OpenAPI).
+frontend and the worker, the model server API used by the backend, the metrics endpoints, and
+the files the pipeline exchanges. The live, generated version of the backend specification is
+at `http://localhost:8000/docs` (OpenAPI).
 
 Conventions: JSON bodies, UTF-8. Times without an offset are New York local time.
-Base URL: `API_BASE_URL` (frontend config) — `http://localhost:8000` direct, or the frontend's
-own origin, where nginx forwards `/api/` to the backend.
+Base URL: `http://localhost:8000` from the host; the Streamlit app calls it at `BACKEND_URL`
+(`http://backend:8000` inside Docker). The app sends `X-Client-Id: <per-session UUID>` on every
+request; the backend uses it as the `client` label of `farecast_api_calls_total` (the source
+IP is used when the header is missing).
 
 ## 1. Errors
 
@@ -61,10 +63,14 @@ Response 200:
  "fare_baseline": 21.6,
  "explanation": [{"factor": "Route and distance", "impact": 46.1}, {"factor": "Time of day", "impact": 3.2}],
  "pickup_zone": "Times Sq/Theatre District, Manhattan", "dropoff_zone": "JFK Airport, Queens",
- "model_version": "4", "latency_ms": 48.2}
+ "model_version": "4", "model_run_id": "9dd57c96faac491c8454ce70560b05f4", "latency_ms": 48.2}
 ```
 `fare` is US dollars before tip; `duration` is minutes; `explanation` lists at most four factor
 groups by absolute impact in dollars; `fare_baseline` + impacts ≈ `fare.estimate`.
+`model_run_id` is the MLflow run that trained the model which answered (returned by the model
+itself); `model_version` is the registry version of that run, looked up once per run with
+`GET /api/2.0/mlflow/model-versions/search?filter=run_id='<id>'` and cached (falls back to the
+`@champion` version for models that do not report a run).
 Errors: 422, 503 `model_unavailable`, 502, 503 `data_not_ready`.
 
 ### POST /api/v1/feedback
@@ -135,13 +141,23 @@ For each firing `DataDriftDetected` or `ModelAccuracyDegraded` alert, and if `AU
 on, queues one `retrain` job (deduplicated by alert name and start time).
 Response 200: `{"received": 1, "jobs_created": [5]}`.
 
-### GET /metrics
-Prometheus text format. Metric names:
+### GET /data-docs/
+The Great Expectations Data Docs built by the validate stage (`reports/data_docs/`), served as
+static HTML (`index.html` lists every month's hard and soft suite results). 404 with a short
+text until the validate stage has run.
+
+### Metrics: GET http://backend:18000/metrics
+The backend's Prometheus metrics are served by `prometheus_client.start_http_server` on their
+own port (`METRICS_PORT`, default 18000; 0 disables it), not by the API. Gauges are refreshed
+from report files and the database every 5 seconds by a background thread.
 
 | Metric | Type | Labels |
 |---|---|---|
 | `farecast_http_requests_total` | counter | method, endpoint, status |
 | `farecast_http_request_duration_seconds` | histogram | endpoint |
+| `farecast_api_calls_total` | counter | endpoint, client (X-Client-Id or source IP) |
+| `farecast_request_input_bytes` | summary (`_sum`, `_count`) | endpoint (POST requests) |
+| `farecast_predict_runtime_seconds` | summary (`_sum`, `_count`) | |
 | `farecast_predictions_total` | counter | model_version |
 | `farecast_predicted_fare_dollars`, `farecast_predicted_duration_minutes` | histogram | |
 | `farecast_model_server_latency_seconds` | histogram | |
@@ -150,7 +166,7 @@ Prometheus text format. Metric names:
 | `farecast_drift_detected`, `farecast_drift_psi`, `farecast_drift_ks_statistic`, `farecast_incoming_mae_increase_ratio` | gauge | feature / target |
 | `farecast_model_test_mae` | gauge | target |
 | `farecast_pipeline_stage_success`, `..._duration_seconds`, `..._throughput_rows_per_second` | gauge | stage |
-| `farecast_live_fare_mae`, `farecast_live_feedback_count` | gauge | |
+| `farecast_live_fare_mae` (NaN without feedback), `farecast_live_feedback_count` | gauge | |
 | `farecast_pipeline_jobs` | gauge | status |
 
 ## 3. Model server API (MLflow scoring protocol)
@@ -167,28 +183,55 @@ Base URL: `MODEL_SERVER_URL` (default `http://model-server:5001`).
 ```
 Response 200: `{"predictions": [{"fare_estimate": 71.4, "fare_low": 64.9, "fare_high": 80.2,
 "duration_estimate": 58.0, "duration_low": 46.5, "duration_high": 74.0, "fare_baseline": 21.6,
-"explanation": "[{\"factor\": \"Route and distance\", \"impact\": 46.1}]"}]}`.
+"explanation": "[{\"factor\": \"Route and distance\", \"impact\": 46.1}]",
+"model_run_id": "9dd57c96faac491c8454ce70560b05f4"}]}`.
 The input is checked against the model signature (column names and types); a mismatch returns 400.
+
+**Post-deployment smoke test.** After loading a new `@champion` the supervisor sends one fixed
+request (Midtown → JFK, a weekday 17:30, `explain: false`) and requires: HTTP 200,
+`model_run_id` equal to the run ID of the champion version in the registry, a fare between
+$3 and $500, and a latency under 2 s (`SMOKE_MAX_LATENCY_S`). On failure it sets `@champion`
+back to the version that was serving before, restarts it and increments
+`farecast_model_server_rollbacks_total`. Without an earlier version it only logs the failure.
 
 Metrics on port 8001: `farecast_model_server_up`, `farecast_model_server_version`,
 `farecast_model_server_reloads_total`, `farecast_model_server_crashes_total`,
-`farecast_model_server_registry_errors_total`.
+`farecast_model_server_registry_errors_total`, `farecast_model_server_rollbacks_total`.
 
 ## 4. Pipeline stage contracts
 
 | Stage | Reads | Writes | Params |
 |---|---|---|---|
 | download | TLC website | `data/raw/trips/yellow_tripdata_YYYY-MM.parquet`, `data/raw/taxi_zone_lookup.csv` | data.available_months |
-| validate | data/raw | `data/interim/trips/month=YYYY-MM/*.parquet`, `reports/data_quality.json` | spark, validate |
+| validate | data/raw | `data/interim/trips/month=YYYY-MM/*.parquet`, `reports/data_quality.json`, `reports/data_docs/` | data.available_months, spark, validate |
 | featurize | data/interim | `data/processed/{train,valid,test}.parquet`, `data/processed/feature_artifacts/`, `reports/feature_summary.json` | data.train_months, split, features, sample |
 | prepare_incoming | data/interim | `data/processed/incoming.parquet` | data.incoming_month |
-| train | processed sets + artifacts | `models/farecast_model/` (MLflow model), `models/model_info.json`, `reports/train_metrics.json`, MLflow run + registered version | train |
-| evaluate | model, test set | `reports/metrics.json`, `reports/promotion.json`, `reports/plots/*.csv`, registry aliases | evaluate |
-| drift | model, train + incoming sets, metrics.json | `reports/drift.json`, MLflow run in `farecast-monitoring` | drift |
+| train | processed sets + artifacts | `models/farecast_model/` (MLflow model), `models/model_info.json`, `reports/train_metrics.json`, MLflow run + registered version with `@challenger` | train |
+| evaluate | `models:/farecast@challenger`, `@champion`, test set | `reports/metrics.json`, `reports/promotion.json`, `reports/plots/*.csv`, registry aliases | evaluate, train.challenger_alias |
+| drift | model, train (recency-weighted resample) + incoming sets, metrics.json | `reports/drift.json`, MLflow run in `farecast-monitoring` | data.incoming_month, train.recency_half_life_days, drift |
 
 Processed sets (Parquet) have columns `pickup_zone_id, dropoff_zone_id, pickup_datetime,
 passenger_count, trip_distance, duration_min, fare_target, month` (+ `age_days` for
 train/valid/test). Every stage appends one line to `reports/pipeline_runs.jsonl`.
+
+### Data quality report (`reports/data_quality.json`)
+Totals (`total_rows_in`, `total_out_of_scope`, `total_in_scope`, `total_duplicates_removed`,
+`total_rows_out`, `overall_reject_rate`, `data_docs`) and, per month: `rows_in`,
+`out_of_scope_rows` and `out_of_scope_share` (Flex Fare, payment_type in
+`validate.out_of_scope_payment_types`), `in_scope_rows`, `rejected_by_rule` (counts per rule),
+`duplicates_removed`, `rows_out`, `reject_rate` (= 1 - rows_out / in_scope_rows, compared with
+`validate.max_reject_rate`), `column_count`, `missing_optional`, and `expectations`:
+`{"rows_checked", "hard": {"success", "evaluated", "passed", "failed": [...]}, "soft": {...}}`.
+
+### Worker jobs (DVC experiments)
+| Job | Command |
+|---|---|
+| `ingest_month` | `dvc exp run --name job-<id>-ingest_month -S data.incoming_month="YYYY-MM"` (+ `-S data.available_months=[...]` for a new month) |
+| `retrain` | `dvc exp run --name job-<id>-retrain -S data.train_months=[...]` (newest `retrain.window_months` months up to the incoming month; no `-S` if unchanged) |
+| `run_pipeline` | `dvc exp run --name job-<id>-run_pipeline` |
+
+After success the worker commits params.yaml and dvc.lock and runs `dvc push` (skipped with
+`--no-git`).
 
 ### Model features (`features/transform.py`)
 Categorical: `pickup_zone_id, dropoff_zone_id, pu_borough, do_borough`. Numeric: `pickup_hour,
@@ -208,8 +251,9 @@ pair_median_distance, pair_median_duration, pair_median_fare, pair_log_count`.
 | Service | Variable | Default |
 |---|---|---|
 | backend | `MODEL_SERVER_URL`, `MLFLOW_TRACKING_URI` | `http://localhost:5001`, `http://localhost:5000` |
-| backend | `FARECAST_API_KEY`, `CORS_ORIGINS`, `AUTO_RETRAIN` | `change-me`, `*`, `true` |
+| backend | `FARECAST_API_KEY`, `AUTO_RETRAIN`, `METRICS_PORT` | `change-me`, `true`, `18000` |
 | backend | `PROJECT_DIR`, `BACKEND_DATA_DIR`, `MODEL_TIMEOUT_S`, `LIVE_MAE_WINDOW` | `.`, `backend_data`, `5`, `200` |
-| model server | `MLFLOW_TRACKING_URI`, `MODEL_NAME`, `MODEL_ALIAS`, `POLL_SECONDS`, `SERVE_WORKERS` | `farecast`, `champion`, `30`, `2` |
-| frontend | `API_BASE_URL`, `BACKEND_UPSTREAM`, `GRAFANA_URL`, `MLFLOW_URL`, `PROMETHEUS_URL` | `""` (same origin), `http://backend:8000` |
+| model server | `MLFLOW_TRACKING_URI`, `MODEL_NAME`, `MODEL_ALIAS`, `POLL_SECONDS`, `SERVE_WORKERS`, `SMOKE_MAX_LATENCY_S` | `farecast`, `champion`, `30`, `2` (`1` in Compose), `2` |
+| frontend | `BACKEND_URL` (REST calls), `BACKEND_PUBLIC_URL` (browser links: API docs, Data Docs) | `http://localhost:8000`, `http://localhost:8000` |
+| frontend | `GRAFANA_URL`, `MLFLOW_URL`, `PROMETHEUS_URL`, `MANUAL_PATH` | `http://localhost:3000`, `:5000`, `:9090`, `docs/user_manual.md` |
 | pipeline/worker | `MLFLOW_TRACKING_URI`, `FARECAST_API_URL`, `FARECAST_API_KEY` | `http://localhost:5000`, `http://localhost:8000` |
