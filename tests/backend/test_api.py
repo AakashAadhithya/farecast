@@ -427,3 +427,19 @@ def test_b19_data_docs_served_when_built(client, project):
     resp = client.get("/data-docs/")
     assert resp.status_code == 200 and "Data Docs" in resp.text
     assert client.get("/").json()["data_docs"] == "/data-docs/"
+
+
+def test_b20_importing_the_app_creates_no_files(tmp_path):
+    """`import farecast_api.main` (which builds the module-level app) writes nothing to the cwd."""
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    backend = Path(__file__).resolve().parents[2] / "backend"
+    env = {**os.environ, "PYTHONPATH": str(backend), "PYTHONDONTWRITEBYTECODE": "1"}
+    env.pop("BACKEND_DATA_DIR", None)
+    subprocess.run(
+        [sys.executable, "-c", "import farecast_api.main"], cwd=tmp_path, env=env, check=True
+    )
+    assert list(tmp_path.iterdir()) == []

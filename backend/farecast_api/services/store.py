@@ -58,13 +58,24 @@ class Store:
     """Thread-safe access to the backend database."""
 
     def __init__(self, path: Path) -> None:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        self._conn = sqlite3.connect(path, check_same_thread=False)
-        self._conn.row_factory = sqlite3.Row
+        self.path = Path(path)
         self._lock = threading.Lock()
-        with self._lock:
-            self._conn.executescript(SCHEMA)
-            self._conn.commit()
+        self._init_lock = threading.Lock()
+        self._db: sqlite3.Connection | None = None
+
+    @property
+    def _conn(self) -> sqlite3.Connection:
+        """Open (and create) the database on first use, so importing the app writes nothing."""
+        if self._db is None:
+            with self._init_lock:
+                if self._db is None:
+                    self.path.parent.mkdir(parents=True, exist_ok=True)
+                    conn = sqlite3.connect(self.path, check_same_thread=False)
+                    conn.row_factory = sqlite3.Row
+                    conn.executescript(SCHEMA)
+                    conn.commit()
+                    self._db = conn
+        return self._db
 
     # ---- predictions and feedback -------------------------------------------------
     def save_prediction(
