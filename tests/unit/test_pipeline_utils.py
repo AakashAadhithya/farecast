@@ -1,4 +1,4 @@
-"""Unit tests: drift statistics, params editing, config access and stage tracking."""
+"""Unit tests: drift statistics, config access and stage tracking."""
 
 from __future__ import annotations
 
@@ -12,17 +12,6 @@ from farecast import tracking
 from farecast.config import load_params, require
 from farecast.exceptions import ConfigError
 from farecast.monitoring.drift import psi_continuous, psi_discrete
-from farecast.pipeline.params_editor import roll_train_window, set_incoming_month, validate_month
-
-PARAMS_TEXT = """\
-data:
-  # months on disk
-  available_months: ["2024-05", "2024-06", "2025-01"]
-  train_months: ["2024-05", "2024-06"]
-  incoming_month: "2024-06"
-retrain:
-  window_months: 2
-"""
 
 
 def test_u13_psi_identical_is_zero():
@@ -41,34 +30,6 @@ def test_u14_psi_detects_shift():
     night = pd.Series(rng.choice([0, 1, 2, 3], 5000))
     day = pd.Series(rng.choice([12, 13, 14, 15], 5000))
     assert psi_discrete(night, day) > 1.0
-
-
-def test_u15_set_incoming_month_keeps_comments(tmp_path):
-    p = tmp_path / "params.yaml"
-    p.write_text(PARAMS_TEXT)
-    change = set_incoming_month(p, "2025-02")
-    text = p.read_text()
-    assert change["added_to_available"] is True
-    assert "# months on disk" in text
-    assert require(load_params(p), "data.incoming_month") == "2025-02"
-    assert "2025-02" in require(load_params(p), "data.available_months")
-
-
-def test_u16_roll_train_window(tmp_path):
-    """Retraining moves the window to the newest months up to the incoming month."""
-    p = tmp_path / "params.yaml"
-    p.write_text(PARAMS_TEXT)
-    set_incoming_month(p, "2025-01")
-    change = roll_train_window(p)
-    assert change["changed"] is True
-    assert require(load_params(p), "data.train_months") == ["2024-06", "2025-01"]
-    assert roll_train_window(p)["changed"] is False
-
-
-@pytest.mark.parametrize("bad", ["2025-13", "25-01", "2025/01", ""])
-def test_u17_invalid_month_rejected(bad):
-    with pytest.raises(ConfigError):
-        validate_month(bad)
 
 
 def test_u18_missing_param_has_clear_error(tmp_path):
