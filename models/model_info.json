@@ -1,9 +1,9 @@
 {
-  "run_id": "7767e09665a8472a8884466fd560487f",
+  "run_id": "c913e12bb5244292aa05a0953358b07e",
   "experiment_id": "1",
-  "model_uri": "models:/m-29aace7ec03b488dae67aa1fcd71f237",
+  "model_uri": "models:/m-59ef8872579d4da9a60b21ea115f6dde",
   "registered_model_name": "farecast",
-  "model_version": "2",
+  "model_version": "1",
   "challenger_alias": "challenger",
   "train_months": [
     "2024-01",

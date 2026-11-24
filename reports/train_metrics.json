@@ -4,14 +4,14 @@
     "valid_mae": 2.634,
     "valid_rmse": 4.3892,
     "valid_r2": 0.9372,
-    "fit_seconds": 85.39
+    "fit_seconds": 81.11
   },
   "duration": {
     "selected_model": "lightgbm",
     "valid_mae": 3.4864,
     "valid_rmse": 5.4363,
     "valid_r2": 0.8223,
-    "fit_seconds": 122.03
+    "fit_seconds": 98.26
   },
   "valid_interval_coverage": {
     "fare": 0.8004,
@@ -23,19 +23,19 @@
         "valid_mae": 2.9469,
         "valid_rmse": 4.7636,
         "valid_r2": 0.9261,
-        "fit_seconds": 0.07
+        "fit_seconds": 0.06
       },
       "ridge": {
         "valid_mae": 2.9908,
         "valid_rmse": 4.682,
         "valid_r2": 0.9286,
-        "fit_seconds": 0.59
+        "fit_seconds": 0.76
       },
       "lightgbm": {
         "valid_mae": 2.634,
         "valid_rmse": 4.3892,
         "valid_r2": 0.9372,
-        "fit_seconds": 85.39
+        "fit_seconds": 81.11
       }
     },
     "duration": {
@@ -43,19 +43,19 @@
         "valid_mae": 4.2367,
         "valid_rmse": 6.7354,
         "valid_r2": 0.7273,
-        "fit_seconds": 0.11
+        "fit_seconds": 0.09
       },
       "ridge": {
         "valid_mae": 4.3655,
         "valid_rmse": 6.5608,
         "valid_r2": 0.7412,
-        "fit_seconds": 0.96
+        "fit_seconds": 1.05
       },
       "lightgbm": {
         "valid_mae": 3.4864,
         "valid_rmse": 5.4363,
         "valid_r2": 0.8223,
-        "fit_seconds": 122.03
+        "fit_seconds": 98.26
       }
     }
   }

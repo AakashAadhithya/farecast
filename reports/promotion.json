@@ -1,10 +1,10 @@
 {
-  "decision": "rejected",
-  "reason": "fare MAE 2.927 > champion 2.906",
-  "model_version": "2",
+  "decision": "promoted",
+  "reason": "no champion yet",
+  "model_version": "1",
   "challenger_alias": "challenger",
-  "champion_version_before": "1",
-  "champion_fare_mae": 2.9064,
+  "champion_version_before": null,
+  "champion_fare_mae": null,
   "challenger_fare_mae": 2.9266,
   "acceptance": {
     "fare_mae": {
@@ -23,5 +23,5 @@
       "passed": true
     }
   },
-  "decided_at": "2026-11-24T10:55:04+00:00"
+  "decided_at": "2026-11-24T14:08:38+00:00"
 }

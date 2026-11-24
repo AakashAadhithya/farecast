@@ -190,7 +190,7 @@ stages:
       size: 2050
     params:
       params.yaml:
-        data.incoming_month: 2025-01
+        data.incoming_month: 2024-06
         sample.incoming_rows: 300000
         sample.seed: 42
         spark:
@@ -202,8 +202,8 @@ stages:
     outs:
     - path: data/processed/incoming.parquet
       hash: md5
-      md5: cf029c11f32ee6a4f2b6b8696addf3b2
-      size: 4306959
+      md5: c83481401a8b6ce2e1d636723d66f54d
+      size: 4334796
   train:
     cmd: python -m farecast.models.train
     deps:
@@ -251,6 +251,9 @@ stages:
           - pair_median
           - ridge
           - lightgbm
+          interval_quantiles:
+          - 0.1
+          - 0.9
           recency_half_life_days: 30
           lightgbm:
             n_estimators: 600
@@ -262,23 +265,20 @@ stages:
             objective: regression_l1
           ridge:
             alpha: 1.0
-          interval_quantiles:
-          - 0.1
-          - 0.9
     outs:
     - path: models/farecast_model
       hash: md5
-      md5: 3435a865b80822602554d51028157542.dir
-      size: 9726999
+      md5: 6d75bd2bbc437cc82640e820c1459cd1.dir
+      size: 9732593
       nfiles: 36
     - path: models/model_info.json
       hash: md5
-      md5: 47a3d20b6f4ecc31fdcc130b5e2f3055
+      md5: 8a41ea3e916256131d103d1112f813c4
       size: 470
     - path: reports/train_metrics.json
       hash: md5
-      md5: c2de0e1a588865f9bebc3e71297ff686
-      size: 1318
+      md5: e306b82b7fd7f9c5894e1b0d8714c093
+      size: 1316
   evaluate:
     cmd: python -m farecast.models.evaluate
     deps:
@@ -288,17 +288,17 @@ stages:
       size: 2847486
     - path: models/farecast_model
       hash: md5
-      md5: 3435a865b80822602554d51028157542.dir
-      size: 9726999
+      md5: 6d75bd2bbc437cc82640e820c1459cd1.dir
+      size: 9732593
       nfiles: 36
     - path: models/model_info.json
       hash: md5
-      md5: 47a3d20b6f4ecc31fdcc130b5e2f3055
+      md5: 8a41ea3e916256131d103d1112f813c4
       size: 470
     - path: src/farecast/models/evaluate.py
       hash: md5
-      md5: dcfab35bba0fbecd3df3ffd1f3775a7d
-      size: 10883
+      md5: 579d3aadaa49aae29598d171143c2a73
+      size: 11075
     params:
       params.yaml:
         evaluate:
@@ -311,7 +311,7 @@ stages:
     outs:
     - path: reports/metrics.json
       hash: md5
-      md5: 8b238699714d5305552ce056e098f4dc
+      md5: b63afd2ff5937486e5c570fee10982e2
       size: 644
     - path: reports/plots/fare_pred_vs_actual.csv
       hash: md5
@@ -323,40 +323,36 @@ stages:
       size: 224
     - path: reports/promotion.json
       hash: md5
-      md5: b46b409bb3f8498128769158891ea6c9
-      size: 598
+      md5: d50a544a0b769fbfc064b5f7208d5ae3
+      size: 581
   drift:
     cmd: python -m farecast.monitoring.drift
     deps:
     - path: data/processed/incoming.parquet
       hash: md5
-      md5: cf029c11f32ee6a4f2b6b8696addf3b2
-      size: 4306959
+      md5: c83481401a8b6ce2e1d636723d66f54d
+      size: 4334796
     - path: data/processed/train.parquet
       hash: md5
       md5: 64e6fe7965a8a834b8d62a4c28fe6da9
       size: 20886523
     - path: models/farecast_model
       hash: md5
-      md5: 3435a865b80822602554d51028157542.dir
-      size: 9726999
+      md5: 6d75bd2bbc437cc82640e820c1459cd1.dir
+      size: 9732593
       nfiles: 36
     - path: reports/metrics.json
       hash: md5
-      md5: 8b238699714d5305552ce056e098f4dc
+      md5: b63afd2ff5937486e5c570fee10982e2
       size: 644
     - path: src/farecast/monitoring/drift.py
       hash: md5
-      md5: 545dada50ac0760dbd30ce6acee48db8
-      size: 9074
+      md5: 047a317915ed107b5366435ecf76a84f
+      size: 11522
     params:
       params.yaml:
-        data.incoming_month: 2025-01
+        data.incoming_month: 2024-06
         drift:
-          psi_threshold: 0.025
-          ks_threshold: 0.064
-          max_mae_increase: 0.229
-          psi_bins: 10
           monitored_features:
           - pickup_hour
           - pickup_dow
@@ -364,9 +360,15 @@ stages:
           - pu_borough
           - do_borough
           - pair_median_distance
+          psi_bins: 10
+          psi_threshold: 0.025
+          ks_threshold: 0.064
+          max_mae_increase: 0.229
+        evaluate.champion_alias: champion
         train.recency_half_life_days: 30
+        train.registered_model_name: farecast
     outs:
     - path: reports/drift.json
       hash: md5
-      md5: 6c0c221cfd527793c16445af070dd1b4
-      size: 1144
+      md5: b5a0e5472b5e367351bbf9ae23094722
+      size: 1170
