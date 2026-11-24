@@ -1,0 +1,118 @@
+# FareCast services. Start everything with:  docker compose up -d --build
+# The ML pipeline itself (Spark, DVC) runs on the host with `dvc repro` / `make worker`,
+# next to the git repository and the data; it talks to MLflow at http://localhost:5000.
+
+name: farecast
+
+x-restart: &restart
+  restart: unless-stopped
+
+services:
+  mlflow:
+    <<: *restart
+    build: ./mlflow_server
+    image: farecast/mlflow:1.0.0
+    ports: ["5000:5000"]
+    volumes: [mlflow-data:/mlflow]
+
+  model-server:
+    <<: *restart
+    build: ./model_server
+    image: farecast/model-server:1.0.0
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      MODEL_NAME: farecast
+      MODEL_ALIAS: champion
+      POLL_SECONDS: "30"
+    ports: ["5001:5001", "8001:8001"]
+    depends_on:
+      mlflow: {condition: service_healthy}
+
+  backend:
+    <<: *restart
+    build: ./backend
+    image: farecast/backend:1.0.0
+    environment:
+      MODEL_SERVER_URL: http://model-server:5001
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      PROJECT_DIR: /project
+      BACKEND_DATA_DIR: /data
+      FARECAST_API_KEY: ${FARECAST_API_KEY:?Set FARECAST_API_KEY in .env}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,https://localhost:8443}
+      AUTO_RETRAIN: ${AUTO_RETRAIN:-true}
+    ports: ["8000:8000"]
+    volumes:
+      - ./:/project:ro          # reports, dvc.yaml, params.yaml, zone lookup (read-only)
+      - backend-data:/data      # SQLite: predictions, feedback, job queue
+    depends_on:
+      mlflow: {condition: service_healthy}
+
+  frontend:
+    <<: *restart
+    build: ./frontend
+    image: farecast/frontend:1.0.0
+    environment:
+      BACKEND_UPSTREAM: http://backend:8000
+      API_BASE_URL: ${API_BASE_URL:-}   # empty = same origin; nginx proxies /api/ to the backend
+      GRAFANA_URL: http://localhost:3000
+      MLFLOW_URL: http://localhost:5000
+      PROMETHEUS_URL: http://localhost:9090
+    ports: ["8080:80", "8443:443"]
+    depends_on: [backend]
+
+  prometheus:
+    <<: *restart
+    image: prom/prometheus:v2.53.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=15d
+      - --web.enable-lifecycle
+    volumes:
+      - ./monitoring/prometheus:/etc/prometheus:ro
+      - prometheus-data:/prometheus
+    ports: ["9090:9090"]
+
+  alertmanager:
+    <<: *restart
+    image: prom/alertmanager:v0.27.0
+    environment:
+      FARECAST_API_KEY: ${FARECAST_API_KEY:?Set FARECAST_API_KEY in .env}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        sed "s|__FARECAST_API_KEY__|$${FARECAST_API_KEY}|" /etc/alertmanager/alertmanager.tmpl.yml
+        > /tmp/alertmanager.yml &&
+        exec /bin/alertmanager --config.file=/tmp/alertmanager.yml --storage.path=/alertmanager
+    volumes:
+      - ./monitoring/alertmanager/alertmanager.tmpl.yml:/etc/alertmanager/alertmanager.tmpl.yml:ro
+    ports: ["9093:9093"]
+
+  grafana:
+    <<: *restart
+    image: grafana/grafana:11.1.0
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_AUTH_ANONYMOUS_ENABLED: "true"       # read-only viewing without login
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_SECURITY_ALLOW_EMBEDDING: "true"     # lets the Pipeline Console embed the dashboard
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/farecast-overview.json
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports: ["3000:3000"]
+    depends_on: [prometheus]
+
+  node-exporter:
+    <<: *restart
+    image: prom/node-exporter:v1.8.1
+    command: ["--path.rootfs=/host"]
+    pid: host
+    volumes: ["/:/host:ro,rslave"]
+    ports: ["9100:9100"]
+
+volumes:
+  mlflow-data:
+  backend-data:
+  prometheus-data:
+  grafana-data:

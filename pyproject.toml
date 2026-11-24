@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "farecast"
+version = "1.0.0"
+description = "FareCast: NYC taxi fare and trip-time estimator with drift-aware retraining"
+authors = [{ name = "Aakash Aadhithya (DA24B028)" }]
+requires-python = ">=3.11,<3.13"
+readme = "README.md"
+
+[project.scripts]
+farecast-worker = "farecast.pipeline.worker:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.black]
+line-length = 100
+target-version = ["py311"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "backend", "model_server"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "N"]
+ignore = [
+    "N803", "N806",  # ML-style names such as X, X_train
+    "N812",          # Spark convention: from pyspark.sql import functions as F
+    "E501",          # line length is enforced by black; long strings are left intact
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "backend", "model_server"]
+markers = [
+    "spark: tests that start a local Spark session (slower)",
+    "integration: tests that exercise several components together",
+]
+filterwarnings = ["ignore::DeprecationWarning", "ignore::FutureWarning"]

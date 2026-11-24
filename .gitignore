@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+build/
+
+# Runtime output (not versioned)
+logs/
+backend_data/
+mlruns/
+mlartifacts/
+reports/pipeline_runs.jsonl
+reports/junit.xml
+models/experiment_model/
+.env
+*.part
+
+# Data and models are versioned by DVC, never by git
+/data/
+/models/farecast_model/

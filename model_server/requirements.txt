@@ -1,0 +1,10 @@
+# Must match the versions the model was trained with (see models/farecast_model/requirements.txt).
+mlflow==3.18.0
+lightgbm==4.7.0
+scikit-learn==1.9.1
+pandas==2.3.3
+numpy==2.4.6
+pyarrow==26.0.1
+joblib==1.6.0
+prometheus-client==0.26.0
+requests==2.34.2

@@ -1,0 +1,129 @@
+# FareCast ML pipeline (the CI pipeline of the project).
+# Run everything with `dvc repro`; view the graph with `dvc dag`.
+# Each stage re-runs only when its code, dependencies or parameters change.
+
+stages:
+  download:
+    cmd: python -m farecast.data.download
+    deps:
+      - src/farecast/data/download.py
+    params:
+      - data.raw_dir
+      - data.available_months
+    outs:
+      # persist: keep already-downloaded months when the stage re-runs
+      - data/raw:
+          persist: true
+
+  validate:
+    cmd: python -m farecast.data.validate
+    deps:
+      - src/farecast/data/validate.py
+      - src/farecast/spark_utils.py
+      - data/raw
+    params:
+      - data.available_months
+      - spark
+      - validate
+    outs:
+      - data/interim/trips
+    metrics:
+      - reports/data_quality.json:
+          cache: false
+
+  featurize:
+    cmd: python -m farecast.features.build_features
+    deps:
+      - src/farecast/features/build_features.py
+      - src/farecast/spark_utils.py
+      - data/interim/trips
+    params:
+      - data.train_months
+      - spark
+      - split
+      - features
+      - sample
+    outs:
+      - data/processed/train.parquet
+      - data/processed/valid.parquet
+      - data/processed/test.parquet
+      - data/processed/feature_artifacts
+    metrics:
+      - reports/feature_summary.json:
+          cache: false
+
+  prepare_incoming:
+    cmd: python -m farecast.features.prepare_incoming
+    deps:
+      - src/farecast/features/prepare_incoming.py
+      - src/farecast/spark_utils.py
+      - data/interim/trips
+    params:
+      - data.incoming_month
+      - spark
+      - sample.seed
+      - sample.incoming_rows
+    outs:
+      - data/processed/incoming.parquet
+
+  train:
+    cmd: python -m farecast.models.train
+    deps:
+      - src/farecast/models/train.py
+      - src/farecast/models/predictors.py
+      - src/farecast/models/metrics.py
+      - src/farecast/models/pyfunc_model.py
+      - src/farecast/features/transform.py
+      - data/processed/train.parquet
+      - data/processed/valid.parquet
+      - data/processed/feature_artifacts
+    params:
+      - train
+    outs:
+      - models/farecast_model
+      - models/model_info.json:
+          cache: false
+    metrics:
+      - reports/train_metrics.json:
+          cache: false
+
+  evaluate:
+    cmd: python -m farecast.models.evaluate
+    deps:
+      - src/farecast/models/evaluate.py
+      - models/farecast_model
+      - models/model_info.json
+      - data/processed/test.parquet
+    params:
+      - evaluate
+    metrics:
+      - reports/metrics.json:
+          cache: false
+      - reports/promotion.json:
+          cache: false
+    plots:
+      - reports/plots/fare_pred_vs_actual.csv:
+          cache: false
+          x: actual
+          y: predicted
+          template: scatter
+      - reports/plots/mae_by_hour.csv:
+          cache: false
+          x: pickup_hour
+          y: fare_mae
+
+  drift:
+    cmd: python -m farecast.monitoring.drift
+    deps:
+      - src/farecast/monitoring/drift.py
+      - models/farecast_model
+      - data/processed/train.parquet
+      - data/processed/incoming.parquet
+      - reports/metrics.json
+    params:
+      - data.incoming_month
+      - train.recency_half_life_days
+      - drift
+    metrics:
+      - reports/drift.json:
+          cache: false

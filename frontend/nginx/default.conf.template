@@ -1,0 +1,34 @@
+# ${BACKEND_UPSTREAM} is filled in from the environment when the container starts.
+server {
+    listen 80;
+    listen 443 ssl;
+    server_name _;
+
+    ssl_certificate     /etc/nginx/certs/farecast.crt;
+    ssl_certificate_key /etc/nginx/certs/farecast.key;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+
+    root  /usr/share/nginx/html;
+    index index.html;
+
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "same-origin" always;
+
+    # REST API, OpenAPI docs and metrics live in the backend.
+    location ~ ^/(api/|docs|openapi.json) {
+        proxy_pass ${BACKEND_UPSTREAM};
+        proxy_set_header Host $host;
+        proxy_set_header X-Request-ID $request_id;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 30s;
+    }
+
+    location = /config.js {
+        add_header Cache-Control "no-store";
+    }
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+}

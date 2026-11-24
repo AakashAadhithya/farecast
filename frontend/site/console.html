@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FareCast pipeline console</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/styles.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='4' y='9' width='24' height='14' rx='4' fill='%23ffb81c'/%3E%3C/svg%3E">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="wordmark" href="index.html"><span class="roof" aria-hidden="true"></span>FareCast</a>
+      <nav class="nav" aria-label="Main">
+        <a href="index.html">Estimate a trip</a>
+        <a href="console.html" aria-current="page">Pipeline console</a>
+        <a href="manual.html">How to use</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <h1>Pipeline console</h1>
+    <p class="lede">See how data flows from the raw taxi records to the model that answers riders, check
+      whether new data has drifted, and start or roll back runs. Updates every 10 seconds.</p>
+    <div id="load-error" role="alert"></div>
+
+    <div class="console-grid">
+      <section class="panel span-12" aria-labelledby="dag-title">
+        <h2 id="dag-title">Pipeline</h2>
+        <p class="hint" id="dag-caption">Each box is a DVC stage; arrows show which outputs feed which stage.</p>
+        <div class="dag-wrap"><div class="dag" id="dag"></div></div>
+      </section>
+
+      <section class="panel span-5" aria-labelledby="model-title">
+        <h2 id="model-title">Model in service</h2>
+        <div id="model"></div>
+      </section>
+
+      <section class="panel span-7" aria-labelledby="drift-title">
+        <h2 id="drift-title">Drift check</h2>
+        <div id="drift"></div>
+      </section>
+
+      <section class="panel span-6" aria-labelledby="actions-title">
+        <h2 id="actions-title">Run the pipeline</h2>
+        <form class="field" id="key-form">
+          <label for="operator-key">Operator key</label>
+          <div class="actions">
+            <input id="operator-key" type="password" autocomplete="off" placeholder="Needed to start or roll back runs" style="flex:1 1 200px">
+            <button class="btn btn-quiet" type="submit">Use key</button>
+          </div>
+        </form>
+        <div class="actions" style="margin-top:8px">
+          <button class="btn btn-quiet" id="run-pipeline" type="button">Run pipeline</button>
+          <button class="btn btn-quiet" id="retrain" type="button">Retrain on newest data</button>
+        </div>
+        <div class="actions" style="margin-top:14px">
+          <div class="field">
+            <label for="month">Month to monitor</label>
+            <select id="month"></select>
+          </div>
+          <button class="btn btn-quiet" id="ingest" type="button">Check this month for drift</button>
+        </div>
+        <div id="action-message" role="status"></div>
+        <p class="hint">Jobs run on the pipeline worker (make worker). Drift alerts queue a retrain automatically.</p>
+      </section>
+
+      <section class="panel span-6" aria-labelledby="jobs-title">
+        <h2 id="jobs-title">Jobs</h2>
+        <div class="table-wrap" id="jobs"></div>
+      </section>
+
+      <section class="panel span-12" aria-labelledby="runs-title">
+        <h2 id="runs-title">Recent stage runs</h2>
+        <p class="hint">Failures show the error; throughput is rows read per second.</p>
+        <div class="table-wrap" id="runs"></div>
+      </section>
+
+      <section class="panel span-6" aria-labelledby="quality-title">
+        <h2 id="quality-title">Data quality</h2>
+        <div class="table-wrap" id="quality"></div>
+      </section>
+
+      <section class="panel span-6" aria-labelledby="tools-title">
+        <h2 id="tools-title">Tools</h2>
+        <p class="hint">Each tool opens in a new tab.</p>
+        <div class="tool-links" id="tool-links"></div>
+        <button class="btn btn-quiet" id="toggle-grafana" type="button" style="margin-top:14px" aria-expanded="false">Show live dashboard here</button>
+      </section>
+
+      <section class="span-12" id="grafana-section" hidden>
+        <iframe class="grafana-frame" id="grafana-frame" title="FareCast Grafana dashboard"></iframe>
+      </section>
+    </div>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="assets/api.js"></script>
+  <script src="assets/console.js"></script>
+</body>
+</html>

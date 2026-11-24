@@ -1,0 +1,30 @@
+# MLflow Project: the same code as the DVC pipeline, runnable with `mlflow run`.
+# It gives identical dev and test environments (python_env.yaml) and lets anyone
+# launch experiments with different hyperparameters, e.g.
+#   mlflow run . -e train -P num_leaves=63 -P learning_rate=0.05 --env-manager local
+name: farecast
+
+python_env: python_env.yaml
+
+entry_points:
+  main:
+    command: "dvc repro"
+
+  train:
+    parameters:
+      n_estimators: {type: int, default: 600}
+      learning_rate: {type: float, default: 0.08}
+      num_leaves: {type: int, default: 127}
+      recency_half_life_days: {type: float, default: 30}
+      register: {type: int, default: 0}
+    command: >-
+      python -m farecast.models.train
+      --n_estimators {n_estimators} --learning_rate {learning_rate}
+      --num_leaves {num_leaves} --recency_half_life_days {recency_half_life_days}
+      --register {register}
+
+  evaluate:
+    command: "python -m farecast.models.evaluate"
+
+  drift:
+    command: "python -m farecast.monitoring.drift"

@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How to use FareCast</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/styles.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='4' y='9' width='24' height='14' rx='4' fill='%23ffb81c'/%3E%3C/svg%3E">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="wordmark" href="index.html"><span class="roof" aria-hidden="true"></span>FareCast</a>
+      <nav class="nav" aria-label="Main">
+        <a href="index.html">Estimate a trip</a>
+        <a href="console.html">Pipeline console</a>
+        <a href="manual.html" aria-current="page">How to use</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="manual">
+    <h1>How to use FareCast</h1>
+    <p class="lede">FareCast tells you, before you get in a yellow taxi in New York City, roughly what the
+      ride will cost and how long it will take. You don't need an account or any technical knowledge.</p>
+
+    <h2>Get an estimate</h2>
+    <ol class="step-list">
+      <li><strong>Pickup area.</strong> Click the box and start typing a neighbourhood or landmark, for
+        example "Times Sq" or "Midtown". Pick one of the suggestions that appear.</li>
+      <li><strong>Drop-off area.</strong> Do the same for where you are going, for example "JFK Airport".
+        If you typed them the wrong way round, press <em>Swap pickup and drop-off</em>.</li>
+      <li><strong>Pickup time.</strong> It is set to a few minutes from now. Press <em>Now</em> to reset it,
+        or choose another date and time to plan ahead. Times are New York time.</li>
+      <li><strong>Passengers.</strong> Use the minus and plus buttons (1 to 6).</li>
+      <li>Press <strong>Estimate fare</strong>. The result appears on the meter panel, usually within a second.</li>
+    </ol>
+
+    <h2>Read the result</h2>
+    <ul>
+      <li><strong>Fare before tip</strong> is the most likely price. It includes the meter fare and the usual
+        surcharges and tolls for that route, but not your tip.</li>
+      <li><strong>Usually … to …</strong> is the range where 8 out of 10 similar real trips ended up. Traffic
+        and the exact route the driver takes cause the difference.</li>
+      <li><strong>Trip time</strong> works the same way, in minutes.</li>
+      <li><strong>Why this price</strong> starts from the cost of a typical trip and shows what moves your
+        estimate up or down, such as the distance between the areas, rush hour, or an airport.</li>
+    </ul>
+
+    <h2>Tell us what you actually paid</h2>
+    <p>After your ride, type the fare you paid (before tip) under the estimate and press
+      <em>Send actual fare</em>. This is optional. It lets FareCast check its accuracy on real trips and warns
+      the team when estimates start to drift.</p>
+
+    <h2>If something goes wrong</h2>
+    <ul>
+      <li><strong>"Choose a pickup area from the list."</strong> The text you typed doesn't match an area.
+        Start typing again and click one of the suggestions.</li>
+      <li><strong>"The prediction service is starting up or unavailable."</strong> The estimator is restarting,
+        often because a newer model is being loaded. Wait a minute and press Estimate fare again.</li>
+      <li><strong>"Can't reach the FareCast service."</strong> The app can't reach its server. Check your
+        connection, or ask the person who runs FareCast to check that it is running.</li>
+      <li><strong>"Areas could not be loaded."</strong> The data pipeline hasn't been run yet on this
+        installation. The operator needs to run it once (see below).</li>
+    </ul>
+
+    <h2>For operators: the pipeline console</h2>
+    <p>The <a href="console.html">Pipeline console</a> shows the machine-learning pipeline behind the estimates.</p>
+    <ul>
+      <li><strong>Pipeline</strong> draws each step, from downloading taxi data to checking drift. Green
+        borders mean the last run succeeded, red means it failed (hover for the error), dashed means it
+        hasn't run yet. Each box shows how long the step took and how many rows per second it processed.</li>
+      <li><strong>Model in service</strong> shows which model version answers riders, its average error on
+        held-out trips and on rider reports, and whether the last training run was promoted.
+        <em>Roll back</em> switches to the previous version if the new one misbehaves.</li>
+      <li><strong>Drift check</strong> compares the newest month of trips with the training data. Bars that
+        cross the line mean that part of the data has changed. When drift is found, an alert queues
+        retraining automatically.</li>
+      <li><strong>Run the pipeline</strong> needs the operator key (set as FARECAST_API_KEY when FareCast was
+        installed). <em>Run pipeline</em> brings everything up to date, <em>Retrain on newest data</em> moves
+        the training window forward, and <em>Check this month for drift</em> treats the chosen month as new data.</li>
+      <li><strong>Tools</strong> opens MLflow (experiments and model versions), Grafana (live dashboards),
+        Prometheus (alerts) and the API reference.</li>
+    </ul>
+
+    <h2>Good to know</h2>
+    <ul>
+      <li>Estimates come from yellow-taxi trip records published by the NYC Taxi &amp; Limousine Commission.
+        They are estimates, not quotes.</li>
+      <li>FareCast does not collect names, accounts or locations; it stores only the areas, time and fare you enter.</li>
+    </ul>
+  </main>
+</body>
+</html>

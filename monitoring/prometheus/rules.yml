@@ -1,0 +1,84 @@
+# Recording rules precompute the expressions dashboards and alerts use;
+# alerting rules fire when a condition holds for the "for" duration.
+groups:
+  - name: farecast-recording
+    rules:
+      - record: farecast:http_request_rate_5m
+        expr: sum by (endpoint) (rate(farecast_http_requests_total[5m]))
+      - record: farecast:http_error_ratio_5m
+        expr: >
+          sum(rate(farecast_http_requests_total{status=~"5.."}[5m]))
+          / clamp_min(sum(rate(farecast_http_requests_total[5m])), 1e-9)
+      - record: farecast:predict_latency_p95_5m
+        expr: >
+          histogram_quantile(0.95,
+            sum by (le) (rate(farecast_http_request_duration_seconds_bucket{endpoint="/api/v1/predict"}[5m])))
+      - record: instance:cpu_utilisation:ratio
+        expr: 1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[1m]))
+      - record: instance:memory_used:ratio
+        expr: 1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes
+
+  - name: farecast-ml
+    rules:
+      - alert: DataDriftDetected
+        expr: farecast_drift_detected == 1
+        for: 30s
+        labels: {severity: warning, component: model}
+        annotations:
+          summary: "Incoming data has drifted from the training data"
+          description: "The last drift check found significant drift. A retraining job is queued automatically."
+      - alert: ModelAccuracyDegraded
+        expr: farecast_live_fare_mae > 6 and farecast_live_feedback_count >= 20
+        for: 5m
+        labels: {severity: warning, component: model}
+        annotations:
+          summary: "Fare error on rider feedback is above $6"
+          description: "Live fare MAE is {{ $value | printf \"%.2f\" }} dollars over recent feedback."
+      - alert: PipelineStageFailed
+        expr: farecast_pipeline_stage_success == 0
+        for: 10s
+        labels: {severity: warning, component: pipeline}
+        annotations:
+          summary: "Pipeline stage {{ $labels.stage }} failed on its last run"
+
+  - name: farecast-service
+    rules:
+      - alert: ServiceDown
+        expr: up == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.job }} is not reachable"
+      - alert: ModelServerNotServing
+        expr: farecast_model_server_up == 0
+        for: 2m
+        labels: {severity: critical, component: serving}
+        annotations:
+          summary: "The model server is not answering /ping"
+      - alert: HighErrorRate
+        expr: farecast:http_error_ratio_5m > 0.05
+        for: 2m
+        labels: {severity: critical, component: api}
+        annotations:
+          summary: "More than 5% of API requests fail"
+      - alert: SlowPredictions
+        expr: farecast:predict_latency_p95_5m > 0.5
+        for: 5m
+        labels: {severity: warning, component: api}
+        annotations:
+          summary: "95th percentile prediction latency is above 500 ms"
+
+  - name: farecast-infrastructure
+    rules:
+      - alert: HighCPU
+        expr: instance:cpu_utilisation:ratio > 0.9
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "CPU above 90% for 5 minutes"
+      - alert: LowDiskSpace
+        expr: node_filesystem_avail_bytes{mountpoint="/",fstype!="rootfs"} / node_filesystem_size_bytes{mountpoint="/",fstype!="rootfs"} < 0.10
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Less than 10% disk space left"

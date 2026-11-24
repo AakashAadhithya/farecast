@@ -1,0 +1,7 @@
+# Backend runtime only: small on purpose (no ML libraries; the model is called over REST).
+fastapi==0.165.0
+uvicorn[standard]==0.54.0
+pydantic==2.14.4
+requests==2.34.2
+prometheus-client==0.26.0
+pyyaml==6.0.4

@@ -1,0 +1,24 @@
+# Alertmanager sends every alert to the FareCast backend. The backend logs all of them
+# and turns DataDriftDetected / ModelAccuracyDegraded into retraining jobs.
+# __FARECAST_API_KEY__ is replaced with the real key when the container starts.
+route:
+  receiver: farecast-backend
+  group_by: ["alertname"]
+  group_wait: 10s
+  group_interval: 30s
+  repeat_interval: 1h
+
+receivers:
+  - name: farecast-backend
+    webhook_configs:
+      - url: "http://backend:8000/api/v1/alerts"
+        send_resolved: true
+        http_config:
+          authorization:
+            type: Bearer
+            credentials: "__FARECAST_API_KEY__"
+
+inhibit_rules:
+  - source_matchers: [severity="critical"]
+    target_matchers: [severity="warning"]
+    equal: ["alertname"]

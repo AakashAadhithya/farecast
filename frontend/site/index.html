@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FareCast: NYC taxi fare estimate</title>
+  <meta name="description" content="Estimate what a New York City yellow taxi trip will cost and how long it will take.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/styles.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='4' y='9' width='24' height='14' rx='4' fill='%23ffb81c'/%3E%3C/svg%3E">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="wordmark" href="index.html"><span class="roof" aria-hidden="true"></span>FareCast</a>
+      <nav class="nav" aria-label="Main">
+        <a href="index.html" aria-current="page">Estimate a trip</a>
+        <a href="console.html">Pipeline console</a>
+        <a href="manual.html">How to use</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <h1>What will your taxi ride cost?</h1>
+    <p class="lede">Pick where you start and where you're going. FareCast estimates the yellow-taxi fare
+      and trip time from millions of real New York trips.</p>
+
+    <div class="estimator">
+      <form class="panel" id="trip-form" novalidate>
+        <div class="route">
+          <div class="field">
+            <label for="pickup">Pickup area</label>
+            <input id="pickup" name="pickup" list="zone-list" autocomplete="off"
+                   placeholder="Start typing, e.g. Times Sq" aria-describedby="pickup-error" required>
+            <div class="error-text" id="pickup-error" role="alert"></div>
+          </div>
+          <div class="field">
+            <label for="dropoff">Drop-off area</label>
+            <input id="dropoff" name="dropoff" list="zone-list" autocomplete="off"
+                   placeholder="e.g. JFK Airport" aria-describedby="dropoff-error" required>
+            <div class="error-text" id="dropoff-error" role="alert"></div>
+          </div>
+          <datalist id="zone-list"></datalist>
+          <button type="button" class="btn btn-quiet btn-small" id="swap">Swap pickup and drop-off</button>
+        </div>
+
+        <div class="field" style="margin-top:18px">
+          <span class="label" id="when-label">Pickup time</span>
+          <div class="row" role="group" aria-labelledby="when-label">
+            <input type="date" id="date" aria-label="Pickup date" required>
+            <input type="time" id="time" aria-label="Pickup time" step="300" required>
+            <button type="button" class="btn btn-quiet" id="now">Now</button>
+          </div>
+          <div class="hint">New York time. Rush hour and late nights change the price.</div>
+        </div>
+
+        <div class="field">
+          <span class="label" id="pax-label">Passengers</span>
+          <div class="stepper" role="group" aria-labelledby="pax-label">
+            <button type="button" id="pax-minus" aria-label="One fewer passenger">−</button>
+            <output id="pax" aria-live="polite">1</output>
+            <button type="button" id="pax-plus" aria-label="One more passenger">+</button>
+          </div>
+        </div>
+
+        <button class="btn btn-primary" type="submit" id="submit">Estimate fare</button>
+        <div id="form-message" role="status"></div>
+      </form>
+
+      <section class="meter" aria-live="polite" aria-labelledby="meter-title">
+        <div class="checker" aria-hidden="true"></div>
+        <div class="meter-body" id="meter">
+          <h2 class="visually-hidden" id="meter-title">Your estimate</h2>
+          <div class="meter-empty">
+            <strong>Your estimate appears here</strong>
+            Choose a pickup and drop-off area, then press Estimate fare.
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <p class="footnote">Estimates cover the metered fare, surcharges and tolls typical for the route, before
+      any tip. The range shows where 8 in 10 similar real trips landed. FareCast is a course project and is
+      not affiliated with the NYC Taxi &amp; Limousine Commission.</p>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="assets/api.js"></script>
+  <script src="assets/estimator.js"></script>
+</body>
+</html>
