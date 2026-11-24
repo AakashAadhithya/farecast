@@ -41,6 +41,7 @@ class FakeModel:
                 "duration_low": 33.0,
                 "duration_high": 52.0,
                 "fare_baseline": 21.5,
+                "model_run_id": "r3",
                 "explanation": json.dumps(
                     [
                         {"factor": "Route and distance", "impact": 27.1},
@@ -64,6 +65,9 @@ class FakeRegistry:
 
     def champion_version(self):
         return self.champion["version"]
+
+    def version_for_run(self, run_id):
+        return {"r3": "3", "r2": "2"}.get(run_id)
 
     def rollback(self):
         self.champion, self.previous = self.previous, self.champion
@@ -149,6 +153,7 @@ def test_b03_predict_returns_estimate_and_explanation(client):
     assert body["fare"] == {"estimate": 52.3, "low": 47.0, "high": 60.1}
     assert body["explanation"][0]["factor"] == "Route and distance"
     assert body["model_version"] == "3" and body["dropoff_zone"].startswith("JFK")
+    assert body["model_run_id"] == "r3"
     assert resp.headers["X-Request-ID"]
 
 
@@ -331,3 +336,38 @@ def test_b14_model_client_maps_failures(monkeypatch):
     monkeypatch.setattr(session, "post", lambda *a, **k: Resp(200, {"unexpected": 1}))
     with pytest.raises(ModelServerError):
         client.predict([{}])
+
+
+def test_b15_version_comes_from_the_answering_run(client):
+    """The served model_run_id decides the reported version, not the (possibly moved) alias."""
+    client.app.state.registry.champion = {"version": "9", "run_id": "r9", "tags": []}
+    body = client.post("/api/v1/predict", json=TRIP).json()
+    assert body["model_run_id"] == "r3" and body["model_version"] == "3"
+
+
+def test_b16_registry_run_lookup_is_cached(monkeypatch):
+    """version_for_run asks MLflow once per run (search by run_id) and caches the answer."""
+    from farecast_api.services import registry_client
+    from farecast_api.services.registry_client import RegistryClient
+
+    calls = []
+
+    class Resp:
+        status_code = 200
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"model_versions": [{"name": "farecast", "version": "4", "run_id": "abc"}]}
+
+    def fake_get(url, params=None, timeout=None):
+        calls.append((url, params))
+        return Resp()
+
+    monkeypatch.setattr(registry_client.requests, "get", fake_get)
+    reg = RegistryClient("http://mlflow:5000", "farecast", "champion", "previous")
+    assert reg.version_for_run("abc") == "4" and reg.version_for_run("abc") == "4"
+    assert len(calls) == 1 and calls[0][1] == {"filter": "run_id='abc'"}
+    assert calls[0][0].endswith("/model-versions/search")
+    assert reg.version_for_run(None) is None

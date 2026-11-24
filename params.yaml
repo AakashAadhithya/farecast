@@ -62,6 +62,8 @@ sample:
 train:
   experiment_name: farecast
   registered_model_name: farecast
+  challenger_alias: challenger        # every newly registered version; evaluate compares it with @champion
+  autolog: true                       # MLflow autolog for scikit-learn and LightGBM (manual logging kept)
   candidates: ["pair_median", "ridge", "lightgbm"]
   recency_half_life_days: 30          # recent trips weigh more; 0 disables weighting
   lightgbm:

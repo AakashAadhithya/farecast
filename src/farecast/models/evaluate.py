@@ -1,14 +1,18 @@
 """DVC stage ``evaluate``: test the new model and decide whether to promote it.
 
-1. Load the model trained by the previous stage (models/farecast_model) and predict the
-   held-out test set through the full pyfunc path, exactly as production would.
+1. Load the challenger: the version the train stage registered and gave the
+   ``@challenger`` alias (``models:/farecast@challenger``), and predict the held-out test
+   week through the full pyfunc path, exactly as production would.
 2. Compute overall metrics, metrics per pickup borough and per hour, and how often the
    actual value falls inside the predicted range (interval coverage).
 3. Check the acceptance criteria in params.yaml ``evaluate``.
-4. Compare with the current champion in the MLflow registry on the same test set.
-5. Promotion rule: the new version becomes ``@champion`` only if it passes every
+4. Compare challenger and ``@champion`` on the same test week (champion/challenger, as in
+   the DA3408 MLflow lecture).
+5. Promotion rule: the challenger becomes ``@champion`` only if it passes every
    acceptance criterion AND its fare MAE is no worse than the champion's. The replaced
-   champion keeps a ``@previous`` alias, which makes rollback a one-step alias switch.
+   champion keeps a ``@previous`` alias, which makes rollback a one-step alias switch, and
+   the ``@challenger`` alias is removed. A rejected challenger keeps ``@challenger`` so it
+   can still be inspected.
 
 Outputs: reports/metrics.json, reports/promotion.json (DVC metrics) and plot data in
 reports/plots/ (``dvc plots show``). Everything is also logged to the training MLflow run.
@@ -109,8 +113,21 @@ def current_champion(client: MlflowClient, name: str, alias: str):
         return None
 
 
-def decide_and_promote(client, info, metrics, test_df, rules) -> dict[str, Any]:
-    """Compare with the champion, apply the promotion rule and update registry aliases."""
+def load_challenger(client: MlflowClient, info: dict[str, Any], alias: str):
+    """Load ``models:/<name>@challenger`` after checking it is the version this run trained."""
+    name, version = info["registered_model_name"], str(info["model_version"])
+    holder = current_champion(client, name, alias)
+    if holder is None or str(holder.version) != version:
+        found = holder.version if holder is not None else "no version"
+        raise RegistryError(
+            f"@{alias} points to {found}, but the train stage registered version {version}"
+        )
+    logger.info("Evaluating challenger v%s (models:/%s@%s)", version, name, alias)
+    return mlflow.pyfunc.load_model(f"models:/{name}@{alias}")
+
+
+def decide_and_promote(client, info, metrics, test_df, rules, challenger_alias) -> dict[str, Any]:
+    """Compare challenger with champion, apply the promotion rule and update registry aliases."""
     name, version = info["registered_model_name"], info["model_version"]
     checks = acceptance_checks(metrics, rules)
     passed = all(c["passed"] for c in checks.values())
@@ -145,6 +162,7 @@ def decide_and_promote(client, info, metrics, test_df, rules) -> dict[str, Any]:
         if champion is not None and champion.version != version:
             client.set_registered_model_alias(name, rules["previous_alias"], champion.version)
         client.set_registered_model_alias(name, rules["champion_alias"], version)
+        client.delete_registered_model_alias(name, challenger_alias)
     client.set_model_version_tag(
         name, version, "validation_status", "approved" if decision == "promoted" else "rejected"
     )
@@ -155,6 +173,7 @@ def decide_and_promote(client, info, metrics, test_df, rules) -> dict[str, Any]:
         "decision": decision,
         "reason": reason,
         "model_version": version,
+        "challenger_alias": challenger_alias,
         "champion_version_before": champion.version if champion else None,
         "champion_fare_mae": champion_mae,
         "challenger_fare_mae": challenger_mae,
@@ -166,6 +185,7 @@ def decide_and_promote(client, info, metrics, test_df, rules) -> dict[str, Any]:
 def main() -> None:
     params = load_params()
     rules = require(params, "evaluate")
+    challenger_alias = require(params, "train.challenger_alias")
     processed = resolve(require(params, "data.processed_dir"))
     with open(MODELS_DIR / "model_info.json") as f:
         info = json.load(f)
@@ -176,7 +196,15 @@ def main() -> None:
     with track_stage("evaluate") as run:
         test_df = pd.read_parquet(processed / "test.parquet")
         run.set_rows(rows_in=len(test_df))
-        model = mlflow.pyfunc.load_model(str(MODELS_DIR / "farecast_model"))
+        registered = bool(info.get("registered_model_name"))
+        try:
+            model = (
+                load_challenger(MlflowClient(), info, challenger_alias)
+                if registered
+                else mlflow.pyfunc.load_model(str(MODELS_DIR / "farecast_model"))
+            )
+        except MlflowException as exc:
+            raise RegistryError(f"Model registry unavailable: {exc}") from exc
         out = predict(model, test_df)
         metrics = score(test_df, out)
         by_borough, by_hour = breakdowns(test_df, out, model)
@@ -191,9 +219,11 @@ def main() -> None:
         )
         by_hour.to_csv(PLOTS_DIR / "mae_by_hour.csv", index=False)
 
-        if info.get("registered_model_name"):
+        if registered:
             try:
-                promotion = decide_and_promote(MlflowClient(), info, metrics, test_df, rules)
+                promotion = decide_and_promote(
+                    MlflowClient(), info, metrics, test_df, rules, challenger_alias
+                )
             except MlflowException as exc:
                 raise RegistryError(f"Model registry unavailable: {exc}") from exc
         else:

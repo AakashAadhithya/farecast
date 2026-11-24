@@ -19,7 +19,8 @@ CACHE_SECONDS = 15
 
 
 class RegistryClient:
-    """Lookup of model versions by alias, with a short cache, plus alias-based rollback."""
+    """Lookup of model versions by alias (short cache) and by training run (cached for good,
+    because a run's version never changes), plus alias-based rollback."""
 
     def __init__(self, mlflow_url: str, model_name: str, champion_alias: str, previous_alias: str):
         self.api = mlflow_url.rstrip("/") + "/api/2.0/mlflow"
@@ -27,6 +28,7 @@ class RegistryClient:
         self.champion_alias = champion_alias
         self.previous_alias = previous_alias
         self._cache: dict[str, tuple[float, dict | None]] = {}
+        self._run_versions: dict[str, str] = {}
 
     def _get_alias(self, alias: str) -> dict[str, Any] | None:
         resp = requests.get(
@@ -55,6 +57,35 @@ class RegistryClient:
                 "MLflow model registry is unreachable", str(exc)
             ) from exc
         self._cache[alias] = (now, version)
+        return version
+
+    def version_for_run(self, run_id: str | None) -> str | None:
+        """Registry version that was logged by training run ``run_id`` (None if unknown).
+
+        Uses ``GET model-versions/search?filter=run_id='...'``. Never raises: traceability
+        must not break predictions when the registry is briefly unreachable.
+        """
+        if not run_id:
+            return None
+        if run_id in self._run_versions:
+            return self._run_versions[run_id]
+        try:
+            resp = requests.get(
+                f"{self.api}/model-versions/search",
+                params={"filter": f"run_id='{run_id}'"},
+                timeout=5,
+            )
+            resp.raise_for_status()
+            versions = [
+                v for v in resp.json().get("model_versions", []) if v.get("name") == self.model_name
+            ]
+        except (requests.RequestException, ValueError) as exc:
+            logger.warning("Could not look up the version of run %s: %s", run_id, exc)
+            return None
+        if not versions:
+            return None
+        version = str(max(int(v["version"]) for v in versions))
+        self._run_versions[run_id] = version
         return version
 
     def champion_version(self) -> str | None:

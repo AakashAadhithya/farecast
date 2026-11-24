@@ -98,6 +98,7 @@ stages:
       - data/processed/test.parquet
     params:
       - evaluate
+      - train.challenger_alias
     metrics:
       - reports/metrics.json:
           cache: false

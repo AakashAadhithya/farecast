@@ -55,7 +55,10 @@ def predict(body: PredictRequest, request: Request) -> PredictResponse:
     except ValueError:
         factors = []
 
-    version = state.registry.champion_version()
+    # The model names its own training run; the registry turns that into a version number.
+    # Falls back to the champion alias for models that do not report a run.
+    run_id = out.get("model_run_id") or None
+    version = state.registry.version_for_run(run_id) or state.registry.champion_version()
     prediction_id = uuid.uuid4().hex
     state.store.save_prediction(
         prediction_id, record, out["fare_estimate"], out["duration_estimate"], version
@@ -64,13 +67,14 @@ def predict(body: PredictRequest, request: Request) -> PredictResponse:
     PREDICTED_FARE.observe(out["fare_estimate"])
     PREDICTED_DURATION.observe(out["duration_estimate"])
     logger.info(
-        "Prediction %s: %s -> %s fare=%.2f duration=%.1f (model v%s)",
+        "Prediction %s: %s -> %s fare=%.2f duration=%.1f (model v%s, run %s)",
         prediction_id,
         body.pickup_zone_id,
         body.dropoff_zone_id,
         out["fare_estimate"],
         out["duration_estimate"],
         version,
+        run_id,
     )
     return PredictResponse(
         prediction_id=prediction_id,
@@ -83,6 +87,7 @@ def predict(body: PredictRequest, request: Request) -> PredictResponse:
         pickup_zone=f"{pickup['name']}, {pickup['borough']}",
         dropoff_zone=f"{dropoff['name']}, {dropoff['borough']}",
         model_version=version,
+        model_run_id=run_id,
         latency_ms=round((time.perf_counter() - start) * 1000, 1),
     )
 
