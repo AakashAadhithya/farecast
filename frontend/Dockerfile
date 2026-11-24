@@ -21,4 +21,4 @@ ENV BACKEND_UPSTREAM=http://backend:8000 \
     PROMETHEUS_URL=http://localhost:9090
 
 EXPOSE 80 443
-HEALTHCHECK --interval=15s --timeout=3s CMD wget -qO- http://localhost/index.html > /dev/null || exit 1
+HEALTHCHECK --interval=15s --timeout=3s CMD wget -qO- http://127.0.0.1/index.html > /dev/null || exit 1
