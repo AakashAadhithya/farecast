@@ -190,7 +190,7 @@ stages:
       size: 2050
     params:
       params.yaml:
-        data.incoming_month: 2024-06
+        data.incoming_month: 2025-01
         sample.incoming_rows: 300000
         sample.seed: 42
         spark:
@@ -202,8 +202,8 @@ stages:
     outs:
     - path: data/processed/incoming.parquet
       hash: md5
-      md5: c83481401a8b6ce2e1d636723d66f54d
-      size: 4334796
+      md5: cf029c11f32ee6a4f2b6b8696addf3b2
+      size: 4306959
   train:
     cmd: python -m farecast.models.train
     deps:
@@ -330,8 +330,8 @@ stages:
     deps:
     - path: data/processed/incoming.parquet
       hash: md5
-      md5: c83481401a8b6ce2e1d636723d66f54d
-      size: 4334796
+      md5: cf029c11f32ee6a4f2b6b8696addf3b2
+      size: 4306959
     - path: data/processed/train.parquet
       hash: md5
       md5: 64e6fe7965a8a834b8d62a4c28fe6da9
@@ -351,7 +351,7 @@ stages:
       size: 11522
     params:
       params.yaml:
-        data.incoming_month: 2024-06
+        data.incoming_month: 2025-01
         drift:
           monitored_features:
           - pickup_hour
@@ -370,5 +370,5 @@ stages:
     outs:
     - path: reports/drift.json
       hash: md5
-      md5: b5a0e5472b5e367351bbf9ae23094722
-      size: 1170
+      md5: 9608b3157b71fa095a313788decba1d4
+      size: 1218

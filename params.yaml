@@ -27,7 +27,7 @@ data:
   - 2024-04
   - 2024-05
   - 2024-06
-  incoming_month: 2024-06             # treated as "new production data" and checked for drift
+  incoming_month: 2025-01             # treated as "new production data" and checked for drift
 
 spark:
   app_name: farecast
