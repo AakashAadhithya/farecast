@@ -144,6 +144,11 @@ def log_feature_importance(predictor: LightGBMPredictor, target: str, out_dir: P
     mlflow.log_artifact(str(png_path), artifact_path="feature_importance")
 
 
+def log_new_params(already: dict[str, str], params: dict[str, Any]) -> None:
+    """Log the parameters that are not on the active run yet."""
+    mlflow.log_params({k: v for k, v in params.items() if k not in already})
+
+
 def enable_autolog(enabled: bool) -> None:
     """Autolog estimator parameters and training metrics (not models: one pyfunc is logged)."""
     if not enabled:
@@ -197,7 +202,12 @@ def main(argv: list[str] | None = None) -> None:
         weights = recency_weights(train_df["age_days"], train_params["recency_half_life_days"])
 
         try:
-            mlflow.set_experiment(train_params["experiment_name"])
+            # Under `mlflow run` the project run (MLFLOW_RUN_ID) already fixes the experiment
+            # (choose it with --experiment-name); switching would make MLflow refuse the run.
+            if not os.environ.get("MLFLOW_RUN_ID"):
+                mlflow.set_experiment(train_params["experiment_name"])
+            else:
+                mlflow.get_run(os.environ["MLFLOW_RUN_ID"])  # reachability check
         except Exception as exc:  # the server is down or unreachable
             raise RegistryError(f"Cannot reach MLflow at {tracking_uri}: {exc}") from exc
         enable_autolog(bool(train_params.get("autolog", True)))
@@ -215,7 +225,11 @@ def main(argv: list[str] | None = None) -> None:
                     "train_window": ",".join(window),
                 }
             )
-            mlflow.log_params(
+            # Under `mlflow run` the project already logged its -P values (as typed, e.g. "30"),
+            # and MLflow refuses to change a logged parameter (e.g. to "30.0"): skip those.
+            already = mlflow.get_run(parent.info.run_id).data.params
+            log_new_params(
+                already,
                 {
                     "train_months": ",".join(window),
                     "train_rows": len(train_df),
@@ -224,7 +238,7 @@ def main(argv: list[str] | None = None) -> None:
                     "candidates": ",".join(train_params["candidates"]),
                     "autolog": bool(train_params.get("autolog", True)),
                     **{f"lgbm_{k}": v for k, v in train_params["lightgbm"].items()},
-                }
+                },
             )
             for report in ("data_quality.json", "feature_summary.json"):
                 if (REPORTS_DIR / report).exists():
@@ -337,10 +351,13 @@ def main(argv: list[str] | None = None) -> None:
                 "tracking_uri": tracking_uri,
             }
             logger.info(
-                "Logged model run %s, registered version %s (@%s)",
+                "Logged model run %s, %s",
                 parent.info.run_id,
-                model_info["model_version"],
-                challenger_alias,
+                (
+                    f"registered version {model_info['model_version']} (@{challenger_alias})"
+                    if registered_name
+                    else "not registered"
+                ),
             )
 
         run.set_rows(rows_out=len(valid_df))
