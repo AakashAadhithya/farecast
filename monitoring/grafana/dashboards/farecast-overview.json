@@ -1915,11 +1915,11 @@
               },
               {
                 "color": "#E69F00",
-                "value": 0.1
+                "value": 0.0125
               },
               {
                 "color": "#D55E00",
-                "value": 0.2
+                "value": 0.025
               }
             ]
           },
@@ -1979,8 +1979,12 @@
                 "value": null
               },
               {
+                "color": "#E69F00",
+                "value": 0.032
+              },
+              {
                 "color": "#D55E00",
-                "value": 0.05
+                "value": 0.064
               }
             ]
           },
@@ -2040,8 +2044,12 @@
                 "value": null
               },
               {
+                "color": "#E69F00",
+                "value": 0.115
+              },
+              {
                 "color": "#D55E00",
-                "value": 0.1
+                "value": 0.229
               }
             ]
           },

@@ -7,7 +7,9 @@ Three kinds of evidence, each compared with a threshold in params.yaml ``drift``
 
        PSI = sum over bins of (p_new - p_train) * ln(p_new / p_train)
 
-   Rule of thumb: < 0.1 stable, 0.1-0.2 moderate shift, > 0.2 significant shift.
+   Rule of thumb: < 0.1 stable, 0.1-0.2 moderate shift, > 0.2 significant shift. FareCast's
+   thresholds are tighter: they are calibrated on how much normal 2024 weeks vary
+   (scripts/drift_preview.py).
 
 2. Target drift (what riders actually paid / how long trips took). The two-sample
    Kolmogorov-Smirnov statistic: the largest gap between the two cumulative distributions

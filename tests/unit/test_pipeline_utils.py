@@ -63,3 +63,21 @@ def test_u20_drift_baseline_follows_recency_weights():
     sample = baseline_sample(df, half_life=30)
     assert (sample["fare_target"] == 50.0).mean() > 0.95
     assert len(baseline_sample(df, half_life=0)) == len(df)
+
+
+def test_u24_drift_preview_noise_reference(trips, artifacts):
+    """The calibration script compares full 7-day blocks with the rest and rounds limits up."""
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+    import drift_preview
+
+    from farecast.features.transform import build_model_input
+
+    drift_p = {"monitored_features": ["pickup_hour", "pair_median_distance"], "psi_bins": 10}
+    weeks = drift_preview.weekly_noise(trips, build_model_input(trips, artifacts), drift_p)
+    assert len(weeks) >= 4 and weeks["rows"].min() > 0
+    assert weeks["fare_ks"].between(0, 1).all() and (weeks["psi_pickup_hour"] >= 0).all()
+    assert drift_preview.round_up(1.25 * 0.0195) == 0.025
+    assert drift_preview.round_up(1.25 * 0.0511) == 0.064

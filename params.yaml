@@ -80,17 +80,21 @@ train:
 
 evaluate:
   # Acceptance criteria: a model failing any of these is never promoted.
-  # Start loose; tighten them once you have seen the first real-data results.
-  max_fare_mae: 6.0
-  max_duration_mae: 8.0
-  min_interval_coverage: 0.70
+  # Set from the first real-data run (test week: fare MAE $2.90, duration MAE 4.13 min,
+  # fare range coverage 77%), with headroom for a harder test week after retraining.
+  max_fare_mae: 3.5
+  max_duration_mae: 5.0
+  min_interval_coverage: 0.75
   champion_alias: champion
   previous_alias: previous
 
 drift:
-  psi_threshold: 0.20
-  ks_threshold: 0.05
-  max_mae_increase: 0.10              # 10% worse than test MAE counts as degradation
+  # Calibrated with scripts/drift_preview.py on normal 2024 data: 25% above the largest
+  # variation between one training week and the rest (PSI 0.0195, fare KS 0.0511) and
+  # above the valid-to-test-week MAE change (+18.3%).
+  psi_threshold: 0.025
+  ks_threshold: 0.064
+  max_mae_increase: 0.229             # 22.9% worse than test MAE counts as degradation
   psi_bins: 10
   monitored_features: ["pickup_hour", "pickup_dow", "passenger_count", "pu_borough", "do_borough", "pair_median_distance"]
 
