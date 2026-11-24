@@ -1,0 +1,10 @@
+yellow_tripdata_2024-01.parquet 50.0 MB
+yellow_tripdata_2024-02.parquet 50.3 MB
+yellow_tripdata_2024-03.parquet 60.1 MB
+yellow_tripdata_2024-04.parquet 59.1 MB
+yellow_tripdata_2024-05.parquet 62.6 MB
+yellow_tripdata_2024-06.parquet 59.9 MB
+yellow_tripdata_2025-01.parquet 59.2 MB
+yellow_tripdata_2025-02.parquet 60.3 MB
+yellow_tripdata_2025-03.parquet 70.0 MB
+taxi_zone_lookup.csv zones 265

@@ -1,0 +1,356 @@
+{
+  "total_rows_in": 31530119,
+  "total_out_of_scope": 4239734,
+  "total_in_scope": 27290385,
+  "total_duplicates_removed": 1,
+  "total_rows_out": 25418508,
+  "overall_reject_rate": 0.0686,
+  "data_docs": "reports/data_docs/index.html",
+  "months": {
+    "2024-01": {
+      "rows_in": 2964624,
+      "out_of_scope_rows": 140162,
+      "out_of_scope_share": 0.0473,
+      "in_scope_rows": 2824462,
+      "rejected_by_rule": {
+        "rate_code_excluded": 38384,
+        "duration_out_of_range": 35511,
+        "fare_out_of_range": 30262,
+        "passengers_out_of_range": 29436,
+        "unknown_zone": 26825,
+        "distance_out_of_range": 14046,
+        "dropoff_before_pickup": 759,
+        "implausible_speed": 94,
+        "pickup_outside_month": 18
+      },
+      "duplicates_removed": 0,
+      "rows_out": 2649127,
+      "reject_rate": 0.0621,
+      "missing_optional": [
+        "cbd_congestion_fee"
+      ],
+      "column_count": 19,
+      "expectations": {
+        "rows_checked": 99758,
+        "hard": {
+          "success": true,
+          "evaluated": 18,
+          "passed": 18,
+          "failed": []
+        },
+        "soft": {
+          "success": true,
+          "evaluated": 3,
+          "passed": 3,
+          "failed": []
+        }
+      }
+    },
+    "2024-02": {
+      "rows_in": 3007526,
+      "out_of_scope_rows": 185610,
+      "out_of_scope_share": 0.0617,
+      "in_scope_rows": 2821916,
+      "rejected_by_rule": {
+        "rate_code_excluded": 39279,
+        "duration_out_of_range": 34010,
+        "passengers_out_of_range": 31174,
+        "fare_out_of_range": 31033,
+        "unknown_zone": 24819,
+        "distance_out_of_range": 13691,
+        "dropoff_before_pickup": 740,
+        "implausible_speed": 72,
+        "pickup_outside_month": 15
+      },
+      "duplicates_removed": 1,
+      "rows_out": 2647082,
+      "reject_rate": 0.062,
+      "missing_optional": [
+        "cbd_congestion_fee"
+      ],
+      "column_count": 19,
+      "expectations": {
+        "rows_checked": 99794,
+        "hard": {
+          "success": true,
+          "evaluated": 18,
+          "passed": 18,
+          "failed": []
+        },
+        "soft": {
+          "success": true,
+          "evaluated": 3,
+          "passed": 3,
+          "failed": []
+        }
+      }
+    },
+    "2024-03": {
+      "rows_in": 3582628,
+      "out_of_scope_rows": 426190,
+      "out_of_scope_share": 0.119,
+      "in_scope_rows": 3156438,
+      "rejected_by_rule": {
+        "rate_code_excluded": 49791,
+        "duration_out_of_range": 40098,
+        "fare_out_of_range": 38391,
+        "passengers_out_of_range": 36913,
+        "unknown_zone": 29745,
+        "distance_out_of_range": 14432,
+        "dropoff_before_pickup": 864,
+        "implausible_speed": 87,
+        "pickup_outside_month": 23
+      },
+      "duplicates_removed": 0,
+      "rows_out": 2946094,
+      "reject_rate": 0.0666,
+      "missing_optional": [
+        "cbd_congestion_fee"
+      ],
+      "column_count": 19,
+      "expectations": {
+        "rows_checked": 100208,
+        "hard": {
+          "success": true,
+          "evaluated": 18,
+          "passed": 18,
+          "failed": []
+        },
+        "soft": {
+          "success": true,
+          "evaluated": 3,
+          "passed": 3,
+          "failed": []
+        }
+      }
+    },
+    "2024-04": {
+      "rows_in": 3514289,
+      "out_of_scope_rows": 408576,
+      "out_of_scope_share": 0.1163,
+      "in_scope_rows": 3105713,
+      "rejected_by_rule": {
+        "rate_code_excluded": 53576,
+        "duration_out_of_range": 39997,
+        "fare_out_of_range": 37697,
+        "passengers_out_of_range": 36164,
+        "unknown_zone": 30271,
+        "distance_out_of_range": 13452,
+        "dropoff_before_pickup": 893,
+        "implausible_speed": 84,
+        "pickup_outside_month": 9
+      },
+      "duplicates_removed": 0,
+      "rows_out": 2893570,
+      "reject_rate": 0.0683,
+      "missing_optional": [
+        "cbd_congestion_fee"
+      ],
+      "column_count": 19,
+      "expectations": {
+        "rows_checked": 100239,
+        "hard": {
+          "success": true,
+          "evaluated": 18,
+          "passed": 18,
+          "failed": []
+        },
+        "soft": {
+          "success": true,
+          "evaluated": 3,
+          "passed": 3,
+          "failed": []
+        }
+      }
+    },
+    "2024-05": {
+      "rows_in": 3723833,
+      "out_of_scope_rows": 404666,
+      "out_of_scope_share": 0.1087,
+      "in_scope_rows": 3319167,
+      "rejected_by_rule": {
+        "rate_code_excluded": 56148,
+        "duration_out_of_range": 43200,
+        "fare_out_of_range": 42344,
+        "passengers_out_of_range": 36302,
+        "unknown_zone": 33006,
+        "distance_out_of_range": 14799,
+        "dropoff_before_pickup": 1017,
+        "implausible_speed": 114,
+        "pickup_outside_month": 33
+      },
+      "duplicates_removed": 0,
+      "rows_out": 3092204,
+      "reject_rate": 0.0684,
+      "missing_optional": [
+        "cbd_congestion_fee"
+      ],
+      "column_count": 19,
+      "expectations": {
+        "rows_checked": 100033,
+        "hard": {
+          "success": true,
+          "evaluated": 18,
+          "passed": 18,
+          "failed": []
+        },
+        "soft": {
+          "success": true,
+          "evaluated": 3,
+          "passed": 3,
+          "failed": []
+        }
+      }
+    },
+    "2024-06": {
+      "rows_in": 3539193,
+      "out_of_scope_rows": 410781,
+      "out_of_scope_share": 0.1161,
+      "in_scope_rows": 3128412,
+      "rejected_by_rule": {
+        "rate_code_excluded": 51901,
+        "fare_out_of_range": 42291,
+        "duration_out_of_range": 41993,
+        "unknown_zone": 32852,
+        "passengers_out_of_range": 32835,
+        "distance_out_of_range": 14779,
+        "dropoff_before_pickup": 1050,
+        "implausible_speed": 125,
+        "pickup_outside_month": 51
+      },
+      "duplicates_removed": 0,
+      "rows_out": 2910535,
+      "reject_rate": 0.0696,
+      "missing_optional": [
+        "cbd_congestion_fee"
+      ],
+      "column_count": 19,
+      "expectations": {
+        "rows_checked": 100199,
+        "hard": {
+          "success": true,
+          "evaluated": 18,
+          "passed": 18,
+          "failed": []
+        },
+        "soft": {
+          "success": true,
+          "evaluated": 3,
+          "passed": 3,
+          "failed": []
+        }
+      }
+    },
+    "2025-01": {
+      "rows_in": 3475226,
+      "out_of_scope_rows": 540149,
+      "out_of_scope_share": 0.1554,
+      "in_scope_rows": 2935077,
+      "rejected_by_rule": {
+        "rate_code_excluded": 56557,
+        "fare_out_of_range": 53029,
+        "duration_out_of_range": 37469,
+        "unknown_zone": 24553,
+        "passengers_out_of_range": 23006,
+        "distance_out_of_range": 13815,
+        "dropoff_before_pickup": 1832,
+        "implausible_speed": 90,
+        "pickup_outside_month": 22
+      },
+      "duplicates_removed": 0,
+      "rows_out": 2724704,
+      "reject_rate": 0.0717,
+      "missing_optional": [],
+      "column_count": 20,
+      "expectations": {
+        "rows_checked": 100376,
+        "hard": {
+          "success": true,
+          "evaluated": 18,
+          "passed": 18,
+          "failed": []
+        },
+        "soft": {
+          "success": true,
+          "evaluated": 3,
+          "passed": 3,
+          "failed": []
+        }
+      }
+    },
+    "2025-02": {
+      "rows_in": 3577543,
+      "out_of_scope_rows": 806937,
+      "out_of_scope_share": 0.2256,
+      "in_scope_rows": 2770606,
+      "rejected_by_rule": {
+        "rate_code_excluded": 51706,
+        "fare_out_of_range": 49339,
+        "duration_out_of_range": 34021,
+        "unknown_zone": 21550,
+        "passengers_out_of_range": 20579,
+        "distance_out_of_range": 13971,
+        "dropoff_before_pickup": 4991,
+        "implausible_speed": 81,
+        "pickup_outside_month": 31
+      },
+      "duplicates_removed": 0,
+      "rows_out": 2574337,
+      "reject_rate": 0.0708,
+      "missing_optional": [],
+      "column_count": 20,
+      "expectations": {
+        "rows_checked": 100355,
+        "hard": {
+          "success": true,
+          "evaluated": 18,
+          "passed": 18,
+          "failed": []
+        },
+        "soft": {
+          "success": true,
+          "evaluated": 3,
+          "passed": 3,
+          "failed": []
+        }
+      }
+    },
+    "2025-03": {
+      "rows_in": 4145257,
+      "out_of_scope_rows": 916663,
+      "out_of_scope_share": 0.2211,
+      "in_scope_rows": 3228594,
+      "rejected_by_rule": {
+        "rate_code_excluded": 63162,
+        "fare_out_of_range": 61303,
+        "duration_out_of_range": 42027,
+        "unknown_zone": 23647,
+        "dropoff_before_pickup": 22101,
+        "passengers_out_of_range": 20934,
+        "distance_out_of_range": 14406,
+        "implausible_speed": 126,
+        "pickup_outside_month": 33
+      },
+      "duplicates_removed": 0,
+      "rows_out": 2980855,
+      "reject_rate": 0.0767,
+      "missing_optional": [],
+      "column_count": 20,
+      "expectations": {
+        "rows_checked": 100209,
+        "hard": {
+          "success": true,
+          "evaluated": 18,
+          "passed": 18,
+          "failed": []
+        },
+        "soft": {
+          "success": true,
+          "evaluated": 3,
+          "passed": 3,
+          "failed": []
+        }
+      }
+    }
+  }
+}

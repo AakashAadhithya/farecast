@@ -1,0 +1,38 @@
+{
+  "fare": {
+    "mae": 2.3924,
+    "rmse": 3.9303,
+    "r2": 0.9379,
+    "interval_coverage": 0.8022
+  },
+  "duration": {
+    "mae": 3.031,
+    "rmse": 4.6091,
+    "r2": 0.805,
+    "interval_coverage": 0.8
+  },
+  "fare_mae_by_borough": {
+    "Bronx": {
+      "fare_mae": 8.649,
+      "trips": 47
+    },
+    "Brooklyn": {
+      "fare_mae": 4.246,
+      "trips": 534
+    },
+    "Manhattan": {
+      "fare_mae": 2.259,
+      "trips": 185055
+    },
+    "Queens": {
+      "fare_mae": 4.03,
+      "trips": 14301
+    },
+    "Staten Island": {
+      "fare_mae": 0.12,
+      "trips": 1
+    }
+  },
+  "model_version": "2",
+  "test_rows": 199938
+}

@@ -1,0 +1,23 @@
+strict digraph {
+  rankdir=LR; nodesep=0.35; ranksep=0.5; bgcolor="white";
+  node [shape=box, style="rounded,filled", fillcolor="#E8F1F8", color="#0072B2", fontname="Helvetica", fontsize=12];
+  edge [color="#555555", arrowsize=0.7];
+"download";
+"validate";
+"featurize";
+"prepare_incoming";
+"train";
+"evaluate";
+"drift";
+"download" -> "validate";
+"validate" -> "featurize";
+"validate" -> "prepare_incoming";
+"featurize" -> "train";
+"featurize" -> "evaluate";
+"featurize" -> "drift";
+"prepare_incoming" -> "drift";
+"train" -> "evaluate";
+"train" -> "drift";
+"evaluate" -> "drift";
+}
+

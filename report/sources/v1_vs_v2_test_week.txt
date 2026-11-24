@@ -1,0 +1,4 @@
+# v1 and v2 scored on the retrain's test week (data/processed/test.parquet at commit 941ac45), run 2026-11-25 01:51:49
+test week 2025-01-25 to 2025-01-31, 199938 trips
+v1: fare_mae 2.4227 fare_rmse 3.8855 fare_r2 0.9393 | duration_mae 3.2409 duration_r2 0.7912 | fare_interval_coverage 0.8263
+v2: fare_mae 2.3924 fare_rmse 3.9303 fare_r2 0.9379 | duration_mae 3.0310 duration_r2 0.8050 | fare_interval_coverage 0.8022

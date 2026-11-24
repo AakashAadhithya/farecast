@@ -1,0 +1,37 @@
+{
+    "prediction_id": "e482b589ab324d5d930ece48b9710f91",
+    "fare": {
+        "estimate": 85.44,
+        "low": 82.62,
+        "high": 89.68
+    },
+    "duration": {
+        "estimate": 63.26,
+        "low": 59.74,
+        "high": 68.8
+    },
+    "fare_baseline": 23.3,
+    "explanation": [
+        {
+            "factor": "Route and distance",
+            "impact": 59.53
+        },
+        {
+            "factor": "Time of day",
+            "impact": 2.19
+        },
+        {
+            "factor": "Day of week or holiday",
+            "impact": 0.54
+        },
+        {
+            "factor": "Airport trip",
+            "impact": -0.09
+        }
+    ],
+    "pickup_zone": "Times Sq/Theatre District, Manhattan",
+    "dropoff_zone": "JFK Airport, Queens",
+    "model_version": "2",
+    "model_run_id": "838c333df4f24e00aec5e22dabb1a12d",
+    "latency_ms": 80.8
+}

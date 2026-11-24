@@ -1,0 +1,65 @@
+# FARECAST_PROJECT_ROOT=<worktree of commit 9055a45: v1, train 2024-01..06> python scripts/drift_preview.py 2025-01 2025-02 2025-03   (run 2026-11-25 01:36:54, script from 2638b30)
+==============================================================================
+1. Noise reference: normal 2024 data
+==============================================================================
+Each 7-day block of the training sample (1,501,047 rows) vs the rest:
+week_start  rows  fare_ks  duration_ks  max_psi      max_psi_feature
+2024-01-01 51467   0.0293       0.0434   0.0164          pickup_hour
+2024-01-08 57440   0.0372       0.0423   0.0037           pickup_dow
+2024-01-15 57104   0.0473       0.0476   0.0045 pair_median_distance
+2024-01-22 60295   0.0219       0.0207   0.0027      passenger_count
+2024-01-29 60634   0.0322       0.0352   0.0041 pair_median_distance
+2024-02-05 61673   0.0177       0.0190   0.0026           pu_borough
+2024-02-12 58344   0.0310       0.0351   0.0183           pickup_dow
+2024-02-19 59430   0.0246       0.0275   0.0036           pickup_dow
+2024-02-26 62886   0.0107       0.0096   0.0023      passenger_count
+2024-03-04 64879   0.0176       0.0133   0.0036          pickup_hour
+2024-03-11 65359   0.0119       0.0087   0.0009          pickup_hour
+2024-03-18 61861   0.0094       0.0152   0.0011          pickup_hour
+2024-03-25 60171   0.0141       0.0124   0.0047      passenger_count
+2024-04-01 65240   0.0111       0.0165   0.0026      passenger_count
+2024-04-08 64089   0.0038       0.0063   0.0013           pickup_dow
+2024-04-15 66136   0.0209       0.0238   0.0008          pickup_hour
+2024-04-22 61957   0.0161       0.0124   0.0017          pickup_hour
+2024-04-29 67993   0.0122       0.0156   0.0013           pickup_dow
+2024-05-06 69199   0.0309       0.0413   0.0007          pickup_hour
+2024-05-13 69949   0.0394       0.0531   0.0011           pickup_dow
+2024-05-20 60762   0.0222       0.0228   0.0178           pickup_dow
+2024-05-27 61490   0.0274       0.0339   0.0097           pickup_dow
+2024-06-03 67177   0.0297       0.0371   0.0028           pickup_dow
+2024-06-10 65512   0.0077       0.0052   0.0035           pickup_dow
+
+Largest weekly fare KS:      0.0473 (week of 2024-01-15)
+Largest weekly duration KS:  0.0531
+Largest weekly feature PSI:  0.0183 (pickup_dow, week of 2024-02-12)
+fare     MAE: valid week 2.634 -> test week 2.927 (+11.1%)
+duration MAE: valid week 3.486 -> test week 4.123 (+18.3%)
+
+==============================================================================
+2. Suggested thresholds (25% above the largest normal variation)
+==============================================================================
+  psi_threshold      current 0.025    suggested 0.023
+  ks_threshold       current 0.064    suggested 0.06
+  max_mae_increase   current 0.229    suggested 0.229
+
+==============================================================================
+3. Preview of 2025 months (same computation as the drift stage)
+==============================================================================
+
+2025-01: 300,000 sampled clean trips
+  max PSI 0.0086 (pickup_dow)   fare KS 0.0448   duration KS 0.0700
+  MAE change vs test week: fare -15.2%, duration -17.8%
+  current   thresholds -> DRIFT    KS statistic of duration = 0.07 > 0.064
+  suggested thresholds -> DRIFT    KS statistic of duration = 0.07 > 0.06
+
+2025-02: 300,000 sampled clean trips
+  max PSI 0.0072 (passenger_count)   fare KS 0.0376   duration KS 0.0583
+  MAE change vs test week: fare -16.5%, duration -21.3%
+  current   thresholds -> no drift -
+  suggested thresholds -> no drift -
+
+2025-03: 300,000 sampled clean trips
+  max PSI 0.0153 (pickup_dow)   fare KS 0.0312   duration KS 0.0388
+  MAE change vs test week: fare -13.7%, duration -20.4%
+  current   thresholds -> no drift -
+  suggested thresholds -> no drift -

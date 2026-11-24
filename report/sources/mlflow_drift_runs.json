@@ -1,0 +1,62 @@
+[
+  {
+    "run_name": "drift-2024-06",
+    "start_utc": "2026-11-24T14:08:43+00:00",
+    "params": {
+      "incoming_month": "2024-06",
+      "train_months": "2024-01,2024-02,2024-03,2024-04,2024-05,2024-06",
+      "champion_version": "1"
+    },
+    "metrics": {
+      "drift_detected": 0.0,
+      "ks_duration": 0.0046,
+      "ks_fare": 0.0038,
+      "psi_do_borough": 0.0001,
+      "psi_pair_median_distance": 0.0001,
+      "psi_passenger_count": 0.0002,
+      "psi_pickup_dow": 0.0054,
+      "psi_pickup_hour": 0.0008,
+      "psi_pu_borough": 0.0001
+    }
+  },
+  {
+    "run_name": "drift-2025-01",
+    "start_utc": "2026-11-24T14:10:40+00:00",
+    "params": {
+      "incoming_month": "2025-01",
+      "train_months": "2024-01,2024-02,2024-03,2024-04,2024-05,2024-06",
+      "champion_version": "1"
+    },
+    "metrics": {
+      "drift_detected": 1.0,
+      "ks_duration": 0.0687,
+      "ks_fare": 0.0433,
+      "psi_do_borough": 0.0014,
+      "psi_pair_median_distance": 0.0056,
+      "psi_passenger_count": 0.0038,
+      "psi_pickup_dow": 0.0092,
+      "psi_pickup_hour": 0.0042,
+      "psi_pu_borough": 0.0016
+    }
+  },
+  {
+    "run_name": "drift-2025-01",
+    "start_utc": "2026-11-24T19:23:40+00:00",
+    "params": {
+      "incoming_month": "2025-01",
+      "train_months": "2024-02,2024-03,2024-04,2024-05,2024-06,2025-01",
+      "champion_version": "2"
+    },
+    "metrics": {
+      "drift_detected": 0.0,
+      "ks_duration": 0.0038,
+      "ks_fare": 0.0041,
+      "psi_do_borough": 0.0,
+      "psi_pair_median_distance": 0.0004,
+      "psi_passenger_count": 0.0002,
+      "psi_pickup_dow": 0.0062,
+      "psi_pickup_hour": 0.0005,
+      "psi_pu_borough": 0.0001
+    }
+  }
+]

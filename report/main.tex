@@ -1,0 +1,812 @@
+% FareCast final project report, DA3408 AI Operations.
+% Build: pdflatex -jobname=FareCast_Report_DA24B028 main.tex  (twice). Compiles on Overleaf as main.tex.
+% Every number in this report comes from a file in report/sources/ (copied from the project or
+% produced by a run on the project VM); tables are generated from those files by
+% report/make_tables.py and each table names its source in a comment.
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[a4paper,margin=2.2cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{makecell}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{placeins}
+\usepackage{adjustbox}
+\setlength{\emergencystretch}{1.5em}  % lets TeX loosen a line instead of overfilling it
+\usepackage[shortlabels]{enumitem}
+\usepackage{xurl}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black,citecolor=blue!50!black]{hyperref}
+
+\graphicspath{{figures/}}
+\captionsetup{font=small,labelfont=bf,skip=5pt}
+\setlength{\textfloatsep}{12pt plus 2pt minus 4pt}
+\setlength{\floatsep}{10pt plus 2pt minus 2pt}
+\setlength{\intextsep}{10pt plus 2pt minus 2pt}
+% let text pages hold more floats so float-only pages are not left one third empty
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.8}
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{5}
+\setlist{itemsep=2pt,topsep=4pt}
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{0pt}
+\renewcommand{\arraystretch}{1.12}
+\newcommand{\repo}{\url{https://github.com/AakashAadhithya/farecast}}
+\input{tables/mlflow_counts.tex}
+% tables shrink to the text width only when they are wider
+\newcommand{\fittable}[1]{\begin{adjustbox}{max width=\linewidth}\input{#1}\end{adjustbox}}
+
+\begin{document}
+
+% ------------------------------------------------------------------ title page
+\begin{titlepage}
+\centering
+\IfFileExists{figures/wsai_logo.png}{\includegraphics[width=4.5cm]{figures/wsai_logo.png}\par\vspace{1.2cm}}{\vspace*{2cm}}
+{\Large DA3408 AI Operations\par}
+\vspace{1.5cm}
+{\LARGE\bfseries FareCast: NYC Taxi Fare and Trip-Time Estimator\\[4pt] with Drift-Aware Retraining\par}
+\vspace{1.5cm}
+{\large Final project report\par}
+\vspace{2cm}
+{\large Aakash Aadhithya (DA24B028)\par}
+\vspace{0.4cm}
+{\large Indian Institute of Technology Madras\par}
+\vspace{0.4cm}
+{\large 25 November 2026\par}
+\vfill
+{Code and documentation: \repo\par}
+\end{titlepage}
+
+\setcounter{tocdepth}{1}
+\tableofcontents
+\clearpage
+
+% ------------------------------------------------------------------ 1
+\section{Abstract}
+FareCast estimates, before a trip starts, the fare (before tip) and the duration of a New York City
+yellow-taxi ride from four inputs: pickup zone, drop-off zone, pickup date and time, and number of
+passengers. It returns a likely range for both and the main factors behind the price. The models are
+trained on the NYC Taxi \& Limousine Commission (TLC) trip records: nine monthly files with
+31,530,119 raw trips, of which 25,418,508 pass the data checks. The first model (v1, trained on
+January--June 2024) reaches a test-week fare mean absolute error (MAE) of \$2.9266 and a trip-time
+MAE of 4.1233 minutes.
+
+Around the model sits an automated lifecycle built from the tools of DA3408: Apache Spark and Great
+Expectations for data, DVC for the pipeline and its experiments, MLflow for tracking, registry and
+serving, a FastAPI backend, a Streamlit web app, and Prometheus, Alertmanager and Grafana for
+monitoring. In a full rehearsal on the project VM, a drift check on January 2025 found a shift in
+trip durations, Prometheus fired \texttt{DataDriftDetected}, a retrain ran, the new version v2 beat
+the champion on the same test week (fare MAE \$2.3924 against \$2.4227) and was promoted, the model
+server swapped it in and passed its post-deployment smoke test, and a rollback returned to v1. The
+largest real change found in the data is not in fares: the share of Flex Fare trips grew from 4.7\%
+of January 2024 to 22.1\% of March 2025. All 97 automated tests pass.
+
+% ------------------------------------------------------------------ 2
+\section{Problem statement and success metrics}
+Riders and dispatchers want a fare and time estimate before booking. Fares and traffic change
+(surcharges, seasons, new fees), so a model trained once goes stale; the system must notice when
+new data differs from the training data and replace the model only when a retrained one is better.
+
+The targets are set in \texttt{params.yaml} (section \texttt{evaluate}) and checked by the
+evaluate stage on a held-out test week; a version that misses any of them is never promoted.
+Table~\ref{tab:targets} compares them with the two registered versions. v1 is evaluated on the last
+week of its window (24--30 June 2024), v2 on the last week of its window (25--31 January 2025).
+
+\begin{table}[htbp]
+\centering
+% Source: params.yaml; report/sources/v1_metrics.json, v2_metrics.json, latency_run.txt, v2_data_quality.json
+\fittable{tables/targets.tex}
+\caption{Success metrics: targets and achieved values. Latency is the end-to-end time of 200
+sequential \texttt{POST /api/v1/predict} calls from the VM through the backend to the model server.}
+\label{tab:targets}
+\end{table}
+
+Two further goals are qualitative: \emph{self-maintenance} (drift on new data triggers retraining,
+and a new model replaces the old one only if it is better; demonstrated in Section~\ref{sec:retrain})
+and \emph{reproducibility} (every registered version carries the git commit and MLflow run that
+produced it; Table~\ref{tab:registry}).
+
+% ------------------------------------------------------------------ 3
+\section{Data}
+\subsection{Source, months and volume}
+The data are the TLC yellow-taxi trip records, published as one Parquet file per month. FareCast
+uses January--June 2024 for training and January--March 2025 as ``new'' months for drift
+monitoring; January 2025 is the month Manhattan congestion pricing started. The download stage
+fetches the files and the zone lookup table (265 zones) and skips files already present. The nine
+files take 531.5~MB and hold 31,530,119 trip records; Table~\ref{tab:quality} gives size and rows
+per month.
+
+\subsection{The Flex Fare finding}
+On the first real-data run, the rule ``a required field is null'' rejected between 4.7\% (January
+2024) and 22.6\% (February 2025) of each month, and the 2025 months came close to the 30\% data quality gate. A read-only script
+(\texttt{scripts/inspect\_rejections.py}) looked at those rows (Table~\ref{tab:inspect}). In both
+inspected months every row with a null required field has \texttt{payment\_type} 0, which the TLC data dictionary defines as a
+\emph{Flex Fare trip}: a pre-arranged trip with an agreed price. These rows have the same five
+columns null: \input{tables/inspect_nullcols.tex}\unskip.
+
+\begin{table}[htbp]
+\centering
+% Source: report/sources/inspect_rejections.txt (python scripts/inspect_rejections.py 2024-01 2025-03)
+\fittable{tables/inspect.tex}
+\caption{Rows with a null required field and Flex Fare trips in two raw months.}
+\label{tab:inspect}
+\end{table}
+
+Flex Fare trips are not metered street hails, so they are out of scope for a meter-fare estimator
+rather than bad data. The validate stage now checks a scope rule first (setting
+\texttt{out\_of\_scope\_payment\_types} in \texttt{params.yaml}), counts those rows separately, and computes
+the reject rate and the gate on in-scope rows only. Table~\ref{tab:quality} shows the effect, the
+exact duplicates removed (\texttt{dropDuplicates()}; one in the whole data set), and the Great
+Expectations results.
+
+\begin{table}[htbp]
+\centering
+% Source: report/sources/raw_files.txt, data_quality_before_scope_rule.json (commit 701554d), v2_data_quality.json
+\fittable{tables/quality.tex}
+\caption{Raw files and data quality per month before and after the scope rule. ``Old rules'' is the first
+real-data run (Flex Fare rows counted as null fields, rate over all rows); the other columns are
+the current validate stage. GE: expectations passed / evaluated on about 100,000 clean rows per month.}
+\label{tab:quality}
+\end{table}
+
+Over all months, 4,239,734 rows (13.4\%) are out of scope, 27,290,385 are in scope, and 25,418,508
+are clean: the in-scope reject rate is 6.86\%, against 19.38\% of all rows under the old rules. The
+most frequent remaining rejection reason in every month is a rate code outside the allowed set
+(standard metered and JFK flat fare).
+
+\subsection{Great Expectations}
+After the clean rows are written, the validate stage samples about 100,000 rows per month and runs
+two suites in an ephemeral Great Expectations context (\texttt{src/farecast/data/expectations.py}).
+\texttt{trips\_hard} (18 expectations) re-checks what the cleaning rules guarantee: the exact column
+set, no nulls in the ten key columns, zone IDs 1--263, passenger count 1--6, distance above 0 and at
+most 100 miles, rider fare (total minus tip) \$3--\$500, rate code in \{1, 2\}, and drop-off after
+pickup; a failure stops the pipeline. \texttt{trips\_soft} (3 expectations) checks typical monthly
+values (mean rider fare, median distance, mean passengers) against bounds in \texttt{params.yaml} and
+only warns. All nine months pass both suites (Table~\ref{tab:quality}). The results are kept in
+\texttt{reports/data\_quality.json} and as Data Docs, served by the backend at \texttt{/data-docs}
+(Figure~\ref{fig:datadocs} in the appendix).
+
+% ------------------------------------------------------------------ 4
+\section{Architecture}
+FareCast is built from independent blocks that talk only through REST APIs, files and the MLflow
+model registry (Figure~\ref{fig:architecture}, rendered from the Mermaid source in
+\texttt{docs/architecture.md} with a top-to-bottom layout).
+
+\begin{itemize}
+\item \textbf{Offline pipeline} (on the VM, run by DVC): download, validate (Spark + Great
+Expectations), featurize (Spark), prepare\_incoming (Spark), train, evaluate, drift.
+\item \textbf{Experiment tracking}: an MLflow server with runs, artifacts and the model registry
+(aliases \texttt{@champion}, \texttt{@challenger}, \texttt{@previous}).
+\item \textbf{Online services} (Docker Compose): the model server (\texttt{mlflow models serve}
+under a supervisor that hot-swaps and smoke-tests the champion), the FastAPI backend (validation,
+predictions, feedback, job queue, alert webhook, Data Docs) and the Streamlit frontend.
+\item \textbf{Monitoring}: Prometheus scrapes the backend, model server, MLflow and node-exporter;
+Alertmanager forwards alerts to the backend; Grafana shows one dashboard.
+\item \textbf{Retraining worker} (on the VM): claims jobs from the backend and runs each one as a DVC
+experiment.
+\end{itemize}
+
+\textbf{Loose coupling.} The Streamlit app knows only the backend's base URL (\texttt{BACKEND\_URL})
+and the addresses of the tools it links to, all environment variables. The backend knows only the
+model server and MLflow URLs, never imports the ML code, and reads pipeline results from files. The
+model is self-contained: the feature transform, predictors and lookup tables are packaged inside the
+MLflow model, so the model server needs no project code.
+
+\begin{figure}[tbp]
+\centering
+% Source: docs/architecture.md (Mermaid), rendered with Mermaid 11.4.1 in Chromium (layout TB)
+\includegraphics[width=\linewidth,height=0.6\textheight,keepaspectratio]{architecture.png}
+\caption{FareCast architecture: offline pipeline, experiment tracking, online services, monitoring
+and the retraining worker.}
+\label{fig:architecture}
+\end{figure}
+
+% ------------------------------------------------------------------ 5
+\section{Data engineering}
+Three stages use Apache Spark in local mode on all six cores (\texttt{spark.master: local[*]},
+driver memory 4~GB, 24 shuffle partitions, scratch space in \texttt{data/spark\_tmp} because
+\texttt{/tmp} is RAM-backed on the VM).
+\begin{itemize}
+\item \textbf{validate} reads each month separately and casts it to one schema (column types changed
+between 2024 and 2025), labels every row with the first rule it breaks (scope rule first, then ten
+quality rules), drops exact duplicates, writes the clean rows partitioned by month, and runs the
+Great Expectations checkpoint.
+\item \textbf{featurize} joins zones to boroughs with a broadcast join (the 265-row zone table is
+never shuffled), splits the training window by time (last 7 days test, the 7 before validation),
+computes zone-pair and borough-pair medians on the training split only, and samples the splits.
+\item \textbf{prepare\_incoming} samples the monitored month, so changing it never retrains.
+\end{itemize}
+
+Table~\ref{tab:stages} gives rows and throughput per stage from the stage log, for the retrain run
+of the rehearsal (job 3), which ran every stage except download with all services up.
+
+\begin{table}[htbp]
+\centering
+% Source: report/sources/pipeline_runs_job3.jsonl (reports/pipeline_runs.jsonl, pipeline_run_id job-3)
+\fittable{tables/stages.tex}
+\caption{Duration, rows and throughput per stage (retrain job 3). Train reads the training and
+validation samples; drift reads the recency-weighted baseline sample and the incoming sample.}
+\label{tab:stages}
+\end{table}
+
+% ------------------------------------------------------------------ 6
+\section{Model}
+\subsection{Features and split}
+Only information known before the trip is a model input. The 16 features are four categorical
+inputs (pickup and drop-off zone ID, pickup and drop-off borough) and twelve numeric ones (pickup
+hour, day of week, weekend, US federal holiday, passenger count, airport at pickup, airport at
+drop-off, same zone, and the zone-pair median distance, duration, fare and log trip count). Distance
+and duration are known only after a trip, so they enter only as historical medians of the zone
+pair, computed on the training split; rare pairs fall back to borough-pair medians, then global
+medians. The same function (\texttt{features/transform.py}) builds the features in training and,
+inside the packaged model, at serving time.
+
+\begin{table}[htbp]
+\centering
+% Source: report/sources/v1_feature_summary.json, v2_feature_summary.json
+\fittable{tables/split.tex}
+\caption{Time-based split of the training window and the sample sizes used for training.}
+\label{tab:split}
+\end{table}
+
+\subsection{Candidates}
+Each target (fare, duration) gets three candidates: the zone-pair median (baseline), ridge
+regression on standardised numeric features, and LightGBM with zone IDs and boroughs as categorical
+features (L1 objective because the success metric is MAE; 600 trees, learning rate 0.08, 127
+leaves, early stopping after 30 rounds). Training rows are weighted by recency (half-life 30 days).
+The candidate with the lowest validation MAE is selected; LightGBM won for both targets in both
+versions (Table~\ref{tab:candidates}).
+
+\begin{table}[htbp]
+\centering
+% Source: report/sources/v1_train_metrics.json, v2_train_metrics.json
+\fittable{tables/candidates.tex}
+\caption{Candidates on the validation week (MAE in US\$ for fare, minutes for duration); * marks the
+selected model.}
+\label{tab:candidates}
+\end{table}
+
+\subsection{Test metrics, ranges and errors by borough}
+The fare and time ranges are the 10th and 90th percentiles of the validation residuals added to the
+estimate, so about 80\% of trips should fall inside; coverage is checked on the test week
+(Table~\ref{tab:test}). Fare error by pickup borough is in Table~\ref{tab:borough}; Bronx and Staten
+Island have too few test trips (one trip for Staten Island) to judge.
+
+\begin{table}[htbp]
+\centering
+% Source: report/sources/v1_metrics.json, v2_metrics.json, v1_train_metrics.json, v2_train_metrics.json
+\fittable{tables/test.tex}
+\caption{Test-week metrics of the selected models (v1: 2024-06-24..30, v2: 2025-01-25..31).}
+\label{tab:test}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+% Source: report/sources/v1_metrics.json, v2_metrics.json (fare_mae_by_borough)
+\fittable{tables/borough.tex}
+\caption{Fare MAE (US\$) by pickup borough on the test week.}
+\label{tab:borough}
+\end{table}
+
+\subsection{Explanations}
+Each interactive prediction includes exact SHAP values from LightGBM's TreeSHAP
+(\path{pred_contrib=True}), grouped into plain-language factors; the baseline plus the factor
+effects equals the estimate (up to the factors below \$0.01 that are not shown). Table~\ref{tab:explain}
+is a live answer of the model in service. Batch scoring (evaluation, drift) turns explanations off.
+
+\begin{table}[htbp]
+\centering
+% Source: report/sources/predict_example.json
+\fittable{tables/explain.tex}
+\caption{Explanation returned for Times Sq to JFK Airport, Friday 14 March 2025 at 17:30, one
+passenger (model v2).}
+\label{tab:explain}
+\end{table}
+
+\FloatBarrier
+% ------------------------------------------------------------------ 7
+\section{AIOps implementation}
+\subsection{DVC pipeline as CI}
+\texttt{dvc.yaml} defines seven stages with their code, data and parameter dependencies
+(Figure~\ref{fig:dag}); \texttt{dvc repro} re-runs only the stages whose inputs changed, and
+\texttt{dvc.lock} pins the data, code and parameters of the last run. Data and models are pushed to
+a local DVC remote. Automated jobs are DVC experiments: the worker runs, for example,
+\path{dvc exp run --name job-1-ingest_month -S data.incoming_month="2025-01"} (re-runs only
+prepare\_incoming and drift) or
+\path{dvc exp run --name job-3-retrain -S data.train_months=[...]} (re-runs featurize, train,
+evaluate and drift), then commits \texttt{params.yaml} and \texttt{dvc.lock} (commits
+\texttt{0c2be6c} and \texttt{941ac45} in the rehearsal). Before each job the worker refuses to start
+on a detached HEAD or with uncommitted parameters; after a failed job it restores both files and the
+branch; at start-up it marks jobs left ``running'' by a crashed worker as failed.
+
+\begin{figure}[htbp]
+\centering
+% Source: report/sources/dvc_dag.dot (dvc dag --dot), rendered with Graphviz 14.1.2
+\includegraphics[width=0.72\linewidth]{dvc_dag.pdf}
+\caption{The DVC pipeline (output of \texttt{dvc dag --dot}).}
+\label{fig:dag}
+\end{figure}
+
+\subsection{Experiment tracking}
+The train stage logs one parent run per training and one nested run per candidate. MLflow autolog
+for scikit-learn and LightGBM records each candidate's estimator parameters and training metrics
+(the LightGBM runs have \mlLgbParams{} parameters each, including \texttt{boosting\_type} and
+\texttt{colsample\_bytree}, and metrics such as \texttt{best\_iteration} and
+\texttt{valid\_0-l1}). Besides autolog, the parent run logs \mlParentParams{} parameters and
+\mlParentMetrics{} metrics by hand, the tags \texttt{git\_commit}, \texttt{git\_dirty},
+\texttt{data\_fingerprint} (MD5 of the training sample), \texttt{train\_window} and
+\texttt{pipeline\_run\_id}, and the artifacts \mlArtifacts{} (feature importance table and chart,
+data quality and feature reports, \texttt{params.yaml}, evaluation plots). The model is logged once
+as a pyfunc with signature and input example. The \texttt{farecast} experiment holds \mlRuns{} runs
+(Figure~\ref{fig:mlflowruns}). Drift checks are logged to a separate experiment,
+\texttt{farecast-monitoring}.
+
+\begin{figure}[htbp]
+\centering
+% Source: screenshot of http://localhost:5000 (experiment farecast, Training runs), Playwright 1600x1000 @2x
+\includegraphics[width=0.85\linewidth]{mlflow_experiment.png}
+\caption{MLflow: the two training runs with their six nested candidate runs and the model version
+each produced.}
+\label{fig:mlflowruns}
+\end{figure}
+
+\subsection{Registry and release}
+Every newly registered version gets the alias \texttt{@challenger}. The evaluate stage loads
+\path{models:/farecast@challenger}, scores it on the test week, checks the acceptance criteria,
+and scores \texttt{@champion} on the same week. The challenger is promoted only if it passes every
+criterion and its fare MAE is not higher than the champion's; the old champion keeps
+\texttt{@previous}, so rollback is an alias swap. Evaluate also tags every version with
+\texttt{validation\_status}, \texttt{test\_fare\_mae} and \texttt{test\_duration\_mae}
+(Table~\ref{tab:registry}, Figure~\ref{fig:registry}).
+
+\begin{table}[htbp]
+\centering
+% Source: report/sources/mlflow_registry_and_runs.json
+\fittable{tables/registry.tex}
+\caption{Registered versions with their training run, git commit and tags. v2's run is marked dirty
+because \texttt{dvc exp run -S} writes the new window into \texttt{params.yaml} before training and
+the worker commits it afterwards (\texttt{941ac45}); the file is also logged with the run.}
+\label{tab:registry}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+% Source: screenshot of http://localhost:5000/#/models/farecast, Playwright 1600x1000 @2x
+\includegraphics[width=0.75\linewidth]{mlflow_registry.png}
+\caption{MLflow model registry: versions, tags and aliases after the rehearsal.}
+\label{fig:registry}
+\end{figure}
+
+\textbf{Post-deployment smoke test.} The model server's supervisor polls the registry every 30
+seconds. When \texttt{@champion} moves, it restarts \texttt{mlflow models serve} with the new version
+and sends one fixed request (Midtown to JFK, explanations off). It requires HTTP 200, a
+\texttt{model\_run\_id} in the answer equal to the champion version's run ID (a restart can appear to
+succeed while an old process still holds the port), a fare between \$3 and \$500 and a latency under
+2 seconds. If a check fails, it moves \texttt{@champion} back to the version that was serving, restarts
+it and increments \texttt{farecast\_model\_server\_rollbacks\_total}. In the rehearsal the smoke test
+of v2 passed in 17~ms with a fare of \$86.09; Section~\ref{sec:retrain} has the timeline.
+
+\subsection{Serving and packaging}
+\begin{itemize}
+\item \textbf{Model}: an MLflow pyfunc that takes the four raw request fields and returns fare,
+duration, their ranges, the explanation and \texttt{model\_run\_id}; served with
+\texttt{mlflow models serve} on \texttt{models:/farecast/<champion version>}.
+\item \textbf{Backend}: FastAPI with Pydantic validation and OpenAPI docs at \texttt{/docs}.
+It returns \texttt{model\_run\_id} and looks up the matching registry version with the request
+\path{model-versions/search?filter=run_id=...} (cached).
+\item \textbf{MLproject}: entry points \texttt{main}, \texttt{train}, \texttt{evaluate} and
+\texttt{drift}, with the dependencies listed in \texttt{python\_env.yaml}. It was run against the
+server with \path{mlflow run . -e train -P register=0 --env-manager local}.
+\item \textbf{Docker Compose}: eight services (MLflow, model server, backend, frontend, Prometheus,
+Alertmanager, Grafana, node-exporter). The backend, model server and frontend images are multi-stage
+builds (a builder stage creates a virtual environment, a slim runtime stage copies it and runs as a
+non-root user); each has a health check.
+\end{itemize}
+
+\subsection{Monitoring}
+The backend exposes its metrics with \texttt{prometheus\_client.start\_http\_server} on a separate
+port (18000), the model server on port 8001. Table~\ref{tab:metrics} lists the FareCast metrics by
+type. API calls are counted per client: the Streamlit session ID sent as \texttt{X-Client-Id}, or
+the source IP. Pipeline state (drift statistics, test MAE, stage status, duration and throughput,
+live MAE from rider feedback, the job queue and the Flex Fare share per month) is copied into gauges
+every 5 seconds by a background thread.
+
+\begin{table}[htbp]
+\centering
+% Source: report/sources/metrics_types.txt (# TYPE lines of backend :18000 and model server :8001)
+\fittable{tables/metric_types.tex}
+\caption{FareCast Prometheus metrics by type (all names in Table~\ref{tab:metricsfull}). The build
+information is a \texttt{prometheus\_client} Info metric, exposed as a gauge named \texttt{\_info}.}
+\label{tab:metrics}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+% Source: monitoring/prometheus/rules.yml
+\fittable{tables/alerts.tex}
+\caption{Alert rules. \texttt{DataDriftDetected} and \texttt{ModelAccuracyDegraded} make the backend
+queue a retraining job. Five recording rules precompute request rate, error ratio, p95 latency, CPU
+and memory use.}
+\label{tab:alerts}
+\end{table}
+
+The Grafana dashboard (Figures~\ref{fig:grafanatop} and \ref{fig:grafanadrift}) is read top to
+bottom: service health, model quality, data drift, pipeline, infrastructure. Every panel has a
+description, axis labels, explicit units and a linear scale, legends when it shows two or more
+series, and the colour-blind-safe Okabe-Ito palette; states are also written as text. The
+screenshots show the retrain window of the rehearsal: the test fare MAE panel falls from \$2.93 to
+\$2.39 when v2 is promoted.
+
+\begin{figure}[htbp]
+\centering
+% Source: screenshot of Grafana dashboard farecast-overview, 2026-11-25 00:40-01:10 IST, kiosk mode
+\includegraphics[width=0.8\linewidth]{grafana_top.png}
+\caption{Grafana, service health (time axis in IST).}
+\label{fig:grafanatop}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+% Source: screenshot of Grafana dashboard farecast-overview, same time range, scrolled
+\includegraphics[width=0.8\linewidth]{grafana_quality_drift.png}
+\caption{Grafana, model quality and data drift after the retrain (v2 in service, no drift).}
+\label{fig:grafanadrift}
+\end{figure}
+
+\FloatBarrier
+\subsection{Drift detection}
+\label{sec:drift}
+The drift stage compares the monitored month with the training data in three ways, each against a
+limit in \texttt{params.yaml}:
+\begin{enumerate}
+\item \textbf{Inputs}: the population stability index (PSI) of six model inputs over bins $b$,
+\[\mathrm{PSI}=\textstyle\sum_b \left(p_b^{\mathrm{new}}-p_b^{\mathrm{train}}\right)\ln\left(p_b^{\mathrm{new}}/p_b^{\mathrm{train}}\right).\]
+\item \textbf{Targets}: the two-sample Kolmogorov--Smirnov statistic of fare and trip time (the
+statistic, not the p-value, which is always tiny with 300,000 rows).
+\item \textbf{Errors}: the MAE of the model in service on the new month relative to that version's
+own test MAE (read from its registry tags).
+\end{enumerate}
+The training baseline is resampled with the training recency weights, so after a retrain that
+includes the new month the check clears.
+
+\textbf{Calibration.} Textbook PSI limits (0.1--0.2) are far above what normal weeks produce here.
+\texttt{scripts/drift\_preview.py} (read-only) measures how much the statistics move on normal 2024
+data: each 7-day block of the training sample against the rest of it, and the change of MAE from the
+validation week to the test week. Table~\ref{tab:noise} shows the run for this report, made against
+the pipeline state of v1 (commit \texttt{9055a45}; the full weekly table is in
+Table~\ref{tab:noiseweeks}). The limits in use were set from an earlier run of the same script
+(\texttt{params.yaml} records its maxima: PSI 0.0195, fare KS 0.0511, MAE change +18.3\%) on the
+previous training sample; the run for this report gives slightly lower maxima and would suggest
+slightly tighter limits, with the same verdicts for all three 2025 months.
+
+\begin{table}[htbp]
+\centering
+% Source: report/sources/drift_preview.txt (section 1 and 2), params.yaml (drift)
+\fittable{tables/noise.tex}
+\caption{Normal variation on 2024 data and drift limits.}
+\label{tab:noise}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+% Source: report/sources/drift_preview.txt (section 3)
+\fittable{tables/preview.tex}
+\caption{Preview of the 2025 months against the v1 training data (same computation as the drift
+stage, 300,000 sampled trips per month).}
+\label{tab:preview}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+% Source: report/sources/mlflow_drift_runs.json (MLflow experiment farecast-monitoring)
+\fittable{tables/live_drift.tex}
+\caption{Drift checks run by the pipeline, as logged to MLflow: the baseline check on June 2024, the
+live check on January 2025 with v1 in service, and the check after the retrain with v2 in service.}
+\label{tab:livedrift}
+\end{table}
+
+\textbf{Finding.} January 2025 crosses only one limit: the trip-time KS statistic (0.0687 in the live
+check, 0.0700 in the preview, limit 0.064). The fare KS (0.0433 live) stays below its limit and below
+the largest value of a normal 2024 week (0.0473, the week of 15 January 2024), no input's PSI comes
+near its limit, and the model's errors on January 2025 are lower than on its June test week
+(fare $-$15.2\%, trip time $-$17.8\% in the preview). This points to a seasonal change in trip
+durations (a June-weighted baseline against a winter month) and not to an effect of the new
+congestion fee on fares. February and March 2025 do not cross any limit. The largest real change in
+the data is outside the model's scope: the share of Flex Fare trips grew from 4.7\% of January 2024
+to 22.6\% of February and 22.1\% of March 2025 (Table~\ref{tab:quality}; a Grafana panel shows it,
+Figure~\ref{fig:grafanapipe}).
+
+\subsection{Automated retraining: the rehearsal}
+\label{sec:retrain}
+The full loop was rehearsed with every container and the worker running, starting from v1 in service
+and January 2025 selected in the Pipeline Console (Table~\ref{tab:timeline}). The first retrain
+attempt (Spark driver 5~GB on the 12~GB VM) was stopped by the kernel's out-of-memory killer and the
+VM restarted; the worker's recovery restored \texttt{params.yaml}, \texttt{dvc.lock} and the deleted
+reports, the driver memory was lowered to 4~GB, and the retrain was started again from the console on
+the VM, now with 16~GB.
+
+\begin{table}[htbp]
+\centering\small
+% Source: report/sources/rehearsal_timeline.txt (logs/farecast.log, journalctl -k -b -1, model-server
+% and backend container logs, GET /api/v1/pipeline/jobs, Prometheus ALERTS series); times in IST
+\begin{tabular}{lp{12.4cm}}
+\toprule
+Time (IST) & Event \\
+\midrule
+24 Nov 19:40:33 & Console: ``Check this month for drift'', 2025-01. Job 1 runs \texttt{dvc exp run -S data.incoming\_month="2025-01"}. \\
+19:40:40 & Drift stage scores v1 (\texttt{@champion}): drift detected, trip-time KS 0.0687 $>$ 0.064. Worker commits (\texttt{0c2be6c}). \\
+19:41:00--19:41:26 & \texttt{DataDriftDetected} pending, then firing; Alertmanager calls the backend, which queues retrain job 2. \\
+19:41:31 & Job 2 starts \texttt{dvc exp run -S data.train\_months=[2024-02 \dots{} 2025-01]}. \\
+19:41:58 & Memory log: 359 MB available, swap full (4,095 MB). \\
+19:42:03 & Kernel out-of-memory killer stops the Spark JVM (5.2 GB resident). The VM stops at 19:43:53. \\
+25 Nov 00:43:57 & VM up again (16 GB). 00:46:08: worker recovery restores \texttt{params.yaml}, \texttt{dvc.lock} and \texttt{reports/feature\_summary.json}; Spark driver set to 4~GB (\texttt{ed88b52}). \\
+00:48:56 & Console: ``Retrain on newest data'' queues job 3; it starts at 00:49:01. \\
+00:50:19 -- 00:53:29 & validate (75.7 s), featurize (36.7 s), prepare\_incoming (4.3 s), train (145.0 s): v2 registered as \texttt{@challenger}. \\
+00:53:36 & Evaluate: v2 promoted (fare MAE 2.392 $\le$ champion 2.423 on the same test week). \\
+00:53:40 & Drift stage scores v2: no drift on 2025-01. Worker commits (\texttt{941ac45}). \\
+00:53:43 -- 00:53:49 & Model server sees \texttt{@champion} move to v2, restarts, smoke test passes (fare \$86.09, 17 ms). \\
+00:53:51 & Alertmanager reports \texttt{DataDriftDetected} resolved. \\
+00:54:19 -- 00:54:26 & Console rollback: \texttt{@champion} back to v1, model server reloads, smoke test passes (24 ms). \\
+01:11:56 -- 01:12:01 & Rollback pressed again: v2 serving, smoke test passes (17 ms). \\
+\bottomrule
+\end{tabular}
+\caption{Rehearsal timeline. From pressing ``Retrain on newest data'' to v2 serving after a passed
+smoke test took 4 minutes 53 seconds.}
+\label{tab:timeline}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+% Source: report/sources/v1_vs_v2_test_week.txt (2025-01-25..31, 199,938 trips), v2_promotion.json
+\fittable{tables/v1v2.tex}
+\caption{Champion v1 and challenger v2 on the same test week. The promotion rule compares fare MAE;
+v2 is also better on trip-time MAE and $R^2$, while v1 has a slightly lower fare RMSE and a wider
+range coverage.}
+\label{tab:v1v2}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+% Source: report/sources/memory_rehearsal_5g_12GB.log, memory_rehearsal_4g_16GB.log
+\fittable{tables/memory.tex}
+\caption{Memory during the retrain with all services running (\texttt{free -m} every 30 seconds;
+short peaks between samples are not captured).}
+\label{tab:memory}
+\end{table}
+
+% ------------------------------------------------------------------ 8
+\section{Software engineering}
+\textbf{Design.} The backend uses one class per external dependency (\texttt{ModelClient},
+\texttt{RegistryClient}, \texttt{Store}, \texttt{ZoneService}, \texttt{PipelineStatus}); model
+candidates share a Strategy interface (\texttt{Predictor}: \texttt{fit}, \texttt{predict},
+\texttt{contributions}); the pipeline stages are functional (read inputs, write outputs, no hidden
+state). The high-level and low-level designs are in \texttt{docs/hld.md} and \texttt{docs/lld.md}
+(every endpoint with its input and output).
+
+\textbf{Coding style, logging, errors.} ruff and black enforce PEP~8 (\texttt{make lint}: ``All
+checks passed!'', 73 files unchanged). Every stage logs to the console and \texttt{logs/farecast.log}
+and appends a record (status, duration, rows, throughput) to \texttt{reports/pipeline\_runs.jsonl};
+the backend logs every request with a request ID. Errors derive from two hierarchies
+(\texttt{FareCastError} in the pipeline, \texttt{APIError} in the backend) mapped to HTTP statuses
+and user-facing messages.
+
+\textbf{Testing.} \texttt{docs/test\_plan.md} lists every test case with its ID and the acceptance
+criteria; \texttt{make test} runs the suite and writes \texttt{docs/test\_report.md}
+(Table~\ref{tab:tests}). Automated tests use synthetic files in the TLC schema (including Flex Fare
+rows, duplicates and every kind of bad row), so they run offline in under half a minute; the
+acceptance tests read the reports of the last real run.
+
+\begin{table}[htbp]
+\centering
+% Source: report/sources/test_report.md
+\fittable{tables/tests.tex}
+\caption{Automated tests by group.}
+\label{tab:tests}
+\end{table}
+
+Acceptance criteria (test plan, section 5): AC-1 to AC-3 (test fare MAE, trip-time MAE and range
+coverage within the \texttt{evaluate} limits) are met by v1 and v2 (Table~\ref{tab:targets});
+AC-4 (p95 latency below 500 ms) is met (29.7 ms); AC-5 (in-scope reject rate at most 30\% per month)
+is met (at most 7.67\%); AC-6 (all executed tests pass) is met (97 of 97); AC-8 (every month passes
+\texttt{trips\_hard}) is met. AC-7, the manual system checklist, was covered by the rehearsal for
+steps S7--S11 and by the screenshots for S1, S2, S6 and S12; steps S3--S5 were not repeated by hand on
+the final build (S3 is covered by the automated test F01).
+
+% ------------------------------------------------------------------ 9
+\section{User interface}
+The web app is a Streamlit multipage app with three pages (Figures~\ref{fig:estimator}--\ref{fig:manual}).
+It reaches the system only through the backend's REST API. The estimator offers searchable zone
+lists, date and time in New York time (preset to now), a passenger stepper, the estimate with its
+range, a ``Why this price'' bar chart and a feedback form; every API error is shown as a readable
+message. The Pipeline Console draws the DVC graph from \texttt{/api/v1/pipeline/status} (stages
+coloured by their last run, with duration and rows per second), and shows the model in service with
+a rollback button, the drift check, jobs, recent stage runs and data quality
+(Figure~\ref{fig:consolequality} in the appendix); job buttons need the operator key.
+
+\begin{figure}[htbp]
+\centering
+% Source: screenshot of http://localhost:8501/ after a real estimate (Times Sq -> JFK), Playwright 1600x1000 @2x
+\includegraphics[width=0.8\linewidth]{streamlit_estimator.png}
+\caption{Estimator after a real estimate, Times Sq to JFK Airport (model v2 in service at capture time).}
+\label{fig:estimator}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+% Source: screenshot of http://localhost:8501/console, Playwright 1600x1000 @2x
+\includegraphics[width=0.75\linewidth]{streamlit_console.png}
+\caption{Pipeline Console: operator actions, tool links and the pipeline graph of the retrain run.}
+\label{fig:console}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+% Source: screenshot of http://localhost:8501/manual, Playwright 1600x1000 @2x
+\includegraphics[width=0.55\linewidth]{streamlit_manual.png}
+\caption{The user manual (\texttt{docs/user\_manual.md}) inside the app.}
+\label{fig:manual}
+\end{figure}
+
+\FloatBarrier
+% ------------------------------------------------------------------ 10
+\section{Environment}
+Everything runs on one machine: a MacBook Air (Apple M5) running an Ubuntu 26.04 arm64 virtual
+machine in UTM with 6 virtual CPUs and 16~GB of memory (15~GiB usable, 4~GiB swap). The pipeline and
+worker run on the VM in a Conda environment (\texttt{environment.yml}: Python 3.11, Java 17 from
+conda-forge, pinned packages); the services run in Docker Compose. Table~\ref{tab:env} lists the
+versions.
+
+\begin{table}[htbp]
+\centering
+% Source: report/sources/environment.txt (VM snapshot); host model as stated by the author
+\fittable{tables/environment.tex}
+\caption{Software versions on the project VM.}
+\label{tab:env}
+\end{table}
+
+% ------------------------------------------------------------------ 11
+\section{Limitations and future work}
+\begin{itemize}
+\item \textbf{Single machine.} Pipeline, services and monitoring share one VM; Spark runs in local
+mode. Spark's \texttt{master} and the service URLs are configuration, so the same code could run on
+a cluster, but this was not tested; a Spark standalone cluster was not set up because the pip
+\texttt{pyspark} package ships no start scripts and the VM has limited memory.
+\item \textbf{16 GB requirement.} A retrain with all services up needs a 16~GB VM: on 12~GB, Spark with
+a 5~GB driver was killed by the out-of-memory killer, and the 4~GB run peaked at 10,756~MB used
+(Table~\ref{tab:memory}), close to what a 12~GB VM offers.
+\item \textbf{Promotion on fare MAE only.} Trip-time MAE and range coverage have only absolute limits.
+In the rehearsal v2 won on fare MAE while v1 had a slightly lower fare RMSE and wider coverage
+(Table~\ref{tab:v1v2}); a combined rule would weigh these.
+\item \textbf{Downtime during a model swap.} The supervisor stops the old server before starting the
+new one. In the rehearsal the gap from the alias change to a passed smoke test was 6~s (promotion)
+and 7~s (rollback); requests in that gap get a ``starting up'' answer.
+\item \textbf{Drift limits from a sample.} The calibration maxima move between samples (fare KS 0.0511
+earlier, 0.0473 now).
+\item \textbf{Shared log file.} The tests write to the same \texttt{logs/farecast.log} as the pipeline.
+\end{itemize}
+
+% ------------------------------------------------------------------ 12
+\section{Course alignment}
+FareCast follows the DA3408 lectures and assignments (full mapping in
+\texttt{docs/course\_alignment.md}):
+\begin{itemize}
+\item Module 1 (Git, Conda, MLflow tracking, DVC): \texttt{environment.yml}, the DVC pipeline and
+\texttt{dvc exp run} jobs (Lectures 2 and 11), MLflow runs with autolog and manual logging
+(Lecture 3), the MLproject (MLflow Exercise 2), registry aliases (Exercise 4).
+\item Module 2 (Spark, Great Expectations): Spark ETL (Lecture 7), cleaning as in Assignment A3
+(nulls, duplicates, timestamps), Great Expectations suites and Data Docs (Module 2, Lecture 3).
+\item Module 3 (Docker): one image per service, multi-stage builds, Docker Compose.
+\item Module 4 (serving): pyfunc with signature, \texttt{mlflow models serve}, champion/challenger,
+a post-deployment smoke test with automatic rollback, a FastAPI service.
+\item Monitoring (Lecture 9, \texttt{Monitoring/ai\_app.py}, Assignment A4): counters, gauges,
+histograms and summaries with a client label on a separate port, node-exporter, alert rules,
+Alertmanager, and a Grafana dashboard following the seven commandments of plotting; a Streamlit app.
+\end{itemize}
+Replaced to match the course: the nginx HTML front end by Streamlit, a custom Prometheus collector by
+plain metrics on their own port, and a custom \texttt{params.yaml} editor by \texttt{dvc exp run -S}.
+Kept although not taught: the SQLite job queue with a host worker (needed to turn an alert into a
+retrain), ruff and black, pytest, and LightGBM. Not used, with reasons: Feast (the feature transform
+is packaged in the model, so training and serving share one definition), Ray (Spark covers the ETL),
+Kubernetes and KServe (Docker Compose covers the services), and a Spark standalone cluster
+(Section~11).
+
+% ------------------------------------------------------------------ appendix
+\clearpage
+\appendix
+\section{Sources of the numbers}
+Every number in this report comes from one of these files, all in \texttt{report/sources/} of the
+repository (copies of project files or output of runs on the VM on 24--25 November 2026); the tables
+are generated from them by \texttt{report/make\_tables.py}.
+
+{\small\noindent
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{7cm}>{\raggedright\arraybackslash}X}
+\toprule
+File & Content \\
+\midrule
+\texttt{v1\_*.json}, \texttt{v2\_*.json} & pipeline reports of the v1 run (commit \texttt{9055a45}) and of the retrain (job 3) \\
+\path{data_quality_before_scope_rule.json} & data quality report of the first real-data run (commit \texttt{701554d}) \\
+\texttt{inspect\_rejections.txt} & \texttt{python scripts/inspect\_rejections.py 2024-01 2025-03} \\
+\texttt{drift\_preview.txt} & \texttt{python scripts/drift\_preview.py 2025-01 2025-02 2025-03} against the v1 pipeline state \\
+\texttt{pipeline\_runs\_job3.jsonl} & stage records of the retrain from \texttt{reports/pipeline\_runs.jsonl} \\
+\texttt{mlflow\_registry\_and\_runs.json}, \texttt{mlflow\_drift\_runs.json} & MLflow registry, training runs and drift runs (REST API) \\
+\texttt{rehearsal\_timeline.txt} & log lines of the rehearsal (pipeline, kernel, containers, job queue, Prometheus) \\
+\texttt{memory\_rehearsal\_*.log} & \texttt{free -h} / \texttt{free -m} every 30 s during the two retrain attempts \\
+\texttt{v1\_vs\_v2\_test\_week.txt}, \texttt{latency\_run.txt}, \texttt{predict\_example.json} & runs against the live system \\
+\texttt{metrics\_types.txt}, \texttt{environment.txt}, \texttt{test\_report.md}, \texttt{lint.txt}, \texttt{raw\_files.txt}, \texttt{dvc\_dag.dot} & metric types, versions, tests, lint, raw files, DVC graph \\
+\bottomrule
+\end{tabularx}\par}
+
+\section{Additional screenshots}
+\begin{figure}[htbp]
+\centering
+% Source: screenshot of Grafana dashboard farecast-overview, scrolled to the pipeline and infrastructure rows
+\includegraphics[width=0.8\linewidth]{grafana_drift_pipeline.png}
+\caption{Grafana: Flex Fare share per month, pipeline stages and host metrics during the retrain.}
+\label{fig:grafanapipe}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+% Source: screenshot of http://localhost:8501/console scrolled to Data quality
+\includegraphics[width=0.8\linewidth]{streamlit_console_quality.png}
+\caption{Pipeline Console: recent stage runs (UTC) and the data quality table.}
+\label{fig:consolequality}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+% Source: screenshot of http://localhost:8000/data-docs/
+\includegraphics[width=0.8\linewidth]{data_docs.png}
+\caption{Great Expectations Data Docs: hard and soft validations per month, all passed.}
+\label{fig:datadocs}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+% Source: screenshot of http://localhost:9090/alerts
+\includegraphics[width=0.8\linewidth]{prometheus_alerts.png}
+\caption{Prometheus alert rules (all inactive at capture time, after the retrain).}
+\label{fig:prometheus}
+\end{figure}
+
+\FloatBarrier
+\section{All FareCast metrics}
+\begin{table}[htbp]
+\centering
+% Source: report/sources/metrics_types.txt (# TYPE lines of backend :18000 and model server :8001)
+\fittable{tables/metric_types_full.tex}
+\caption{Every FareCast metric exposed by the backend (port 18000) and the model server (port 8001).}
+\label{tab:metricsfull}
+\end{table}
+
+\section{Drift calibration: every training week}
+\begin{table}[htbp]
+\centering
+% Source: report/sources/drift_preview.txt (section 1)
+\fittable{tables/noise_weeks.tex}
+\caption{Each 7-day block of the v1 training sample against the rest of the sample.}
+\label{tab:noiseweeks}
+\end{table}
+
+\section{Reproducing the results}
+\begin{small}
+\begin{verbatim}
+conda env create -f environment.yml && conda activate farecast
+make setup                 # git + DVC init, local DVC remote, .env
+make mlflow && make pipeline   # dvc repro on the TLC data
+make up && make worker     # services, then the retraining worker
+make test && make lint     # 97 tests + docs/test_report.md
+python report/make_tables.py   # tables of this report from report/sources/
+\end{verbatim}
+\end{small}
+
+\end{document}

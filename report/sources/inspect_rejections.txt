@@ -1,0 +1,35 @@
+# python scripts/inspect_rejections.py 2024-01 2025-03   (run 2026-11-25 01:36:48, project at 2638b30)
+
+=== yellow_tripdata_2024-01.parquet: 2,964,624 rows, 140,162 with a null required field (4.7%)
+Null count per column, within those rows:
+  passenger_count             140,162  (100.0%)  [required]
+  RatecodeID                  140,162  (100.0%)  [required]
+  store_and_fwd_flag          140,162  (100.0%)  [other]
+  congestion_surcharge        140,162  (100.0%)  [other]
+  Airport_fee                 140,162  (100.0%)  [other]
+Most common combinations of null required columns:
+     140,162  (100.0%)  passenger_count, RatecodeID
+payment_type: rows with a null required field vs complete rows
+     0 Flex Fare trip  null rows    140,162 (100.0%)   complete rows          0 (  0.0%)
+     1 Credit card     null rows          0 (  0.0%)   complete rows  2,319,046 ( 82.1%)
+     2 Cash            null rows          0 (  0.0%)   complete rows    439,191 ( 15.5%)
+     3 No charge       null rows          0 (  0.0%)   complete rows     19,597 (  0.7%)
+     4 Dispute         null rows          0 (  0.0%)   complete rows     46,628 (  1.7%)
+payment_type 0: 140,162 rows (4.7% of the month); 100.0% of them have a null required field; they explain 100.0% of all null rows
+
+=== yellow_tripdata_2025-03.parquet: 4,145,257 rows, 916,663 with a null required field (22.1%)
+Null count per column, within those rows:
+  passenger_count             916,663  (100.0%)  [required]
+  RatecodeID                  916,663  (100.0%)  [required]
+  store_and_fwd_flag          916,663  (100.0%)  [other]
+  congestion_surcharge        916,663  (100.0%)  [other]
+  Airport_fee                 916,663  (100.0%)  [other]
+Most common combinations of null required columns:
+     916,663  (100.0%)  passenger_count, RatecodeID
+payment_type: rows with a null required field vs complete rows
+     0 Flex Fare trip  null rows    916,663 (100.0%)   complete rows          0 (  0.0%)
+     1 Credit card     null rows          0 (  0.0%)   complete rows  2,704,166 ( 83.8%)
+     2 Cash            null rows          0 (  0.0%)   complete rows    405,847 ( 12.6%)
+     3 No charge       null rows          0 (  0.0%)   complete rows     26,924 (  0.8%)
+     4 Dispute         null rows          0 (  0.0%)   complete rows     91,657 (  2.8%)
+payment_type 0: 916,663 rows (22.1% of the month); 100.0% of them have a null required field; they explain 100.0% of all null rows

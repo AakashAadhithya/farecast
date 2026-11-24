@@ -1,0 +1,3 @@
+# 200 sequential POST /api/v1/predict (Times Sq -> JFK) from the host, run 2026-11-25 01:52:01
+model versions answering: ['2']
+p50 23.0 ms  p95 29.7 ms  p99 77.2 ms  max 181.4 ms

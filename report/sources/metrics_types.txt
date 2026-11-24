@@ -1,0 +1,35 @@
+# farecast_* metric types from live endpoints 2026-11-25 01:38:42
+## backend http://localhost:18000/metrics
+farecast_http_requests_total counter
+farecast_http_request_duration_seconds histogram
+farecast_api_calls_total counter
+farecast_request_input_bytes summary
+farecast_predict_runtime_seconds summary
+farecast_predictions_total counter
+farecast_predicted_fare_dollars histogram
+farecast_predicted_duration_minutes histogram
+farecast_model_server_latency_seconds histogram
+farecast_model_server_errors_total counter
+farecast_feedback_total counter
+farecast_jobs_created_total counter
+farecast_alerts_received_total counter
+farecast_backend_build_info gauge
+farecast_drift_detected gauge
+farecast_drift_psi gauge
+farecast_drift_ks_statistic gauge
+farecast_incoming_mae_increase_ratio gauge
+farecast_model_test_mae gauge
+farecast_pipeline_stage_success gauge
+farecast_pipeline_stage_duration_seconds gauge
+farecast_pipeline_stage_throughput_rows_per_second gauge
+farecast_live_fare_mae gauge
+farecast_live_feedback_count gauge
+farecast_pipeline_jobs gauge
+farecast_out_of_scope_share gauge
+## model server http://localhost:8001/metrics
+farecast_model_server_up gauge
+farecast_model_server_version gauge
+farecast_model_server_reloads_total counter
+farecast_model_server_crashes_total counter
+farecast_model_server_registry_errors_total counter
+farecast_model_server_rollbacks_total counter

@@ -1,0 +1,6 @@
+# make lint, run 2026-11-25 01:52:01
+ruff check src backend model_server frontend tests scripts
+All checks passed!
+black --check src backend model_server frontend tests scripts
+All done! ✨ 🍰 ✨
+73 files would be left unchanged.

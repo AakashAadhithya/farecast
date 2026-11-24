@@ -1,0 +1,20 @@
+strict digraph {
+"download";
+"validate";
+"featurize";
+"prepare_incoming";
+"train";
+"evaluate";
+"drift";
+"download" -> "validate";
+"validate" -> "featurize";
+"validate" -> "prepare_incoming";
+"featurize" -> "train";
+"featurize" -> "evaluate";
+"featurize" -> "drift";
+"prepare_incoming" -> "drift";
+"train" -> "evaluate";
+"train" -> "drift";
+"evaluate" -> "drift";
+}
+

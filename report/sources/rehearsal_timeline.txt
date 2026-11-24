@@ -1,0 +1,72 @@
+# Rehearsal timeline sources, collected 2026-11-25 01:52:24. farecast.log and journal times are IST (UTC+5:30); container logs are UTC.
+## logs/farecast.log (pipeline and worker)
+# (19 lines from `make test` runs at 00:55 and 01:10:55, which share this log file, removed: synthetic 4,000-row months, unit-test promotions, staged orphan jobs)
+2026-11-24 19:40:33,702 - farecast.worker - INFO - Running job 1 (ingest_month) {'month': '2025-01'}
+2026-11-24 19:40:33,709 - farecast.worker - INFO - $ dvc exp run --name job-1-ingest_month -S data.incoming_month="2025-01"
+2026-11-24 19:40:36,774 - farecast.drift - INFO - Scoring the model in service: v1 (models:/farecast@champion)
+2026-11-24 19:40:40,130 - farecast.drift - WARNING - Drift check for 2025-01: detected=True ['KS statistic of duration = 0.0687 > 0.064']
+2026-11-24 19:40:40,490 - farecast.tracking - INFO - Stage 'drift' success in 4.3s (rows in=599400, out=None, 139965.8 rows/s)
+2026-11-24 19:40:41,058 - farecast.worker - INFO - Committed: pipeline: job 1 (ingest_month): incoming month 2024-06 -> 2025-01
+2026-11-24 19:41:31,587 - farecast.worker - INFO - Running job 2 (retrain) {}
+2026-11-24 19:41:31,594 - farecast.worker - INFO - $ dvc exp run --name job-2-retrain -S data.train_months=["2024-02", "2024-03", "2024-04", "2024-05", "2024-06", "2025-01"]
+2026-11-25 00:45:58,698 - farecast.worker - WARNING - Restored params.yaml and dvc.lock and reports/feature_summary.json from HEAD after the failed job
+2026-11-25 00:46:08,362 - farecast.worker - WARNING - Restored params.yaml and dvc.lock and reports/feature_summary.json from HEAD after the failed job
+2026-11-25 00:49:01,220 - farecast.worker - INFO - Running job 3 (retrain) {}
+2026-11-25 00:49:01,226 - farecast.worker - INFO - $ dvc exp run --name job-3-retrain -S data.train_months=["2024-02", "2024-03", "2024-04", "2024-05", "2024-06", "2025-01"]
+2026-11-25 00:49:10,678 - farecast.validate - INFO - 2024-01: 2964624 rows in, 140162 out of scope, 2649127 clean (6.2% of in-scope rows rejected, 0 duplicates removed)
+2026-11-25 00:49:14,718 - farecast.validate - INFO - 2024-02: 3007526 rows in, 185610 out of scope, 2647082 clean (6.2% of in-scope rows rejected, 1 duplicates removed)
+2026-11-25 00:49:18,028 - farecast.validate - INFO - 2024-03: 3582628 rows in, 426190 out of scope, 2946094 clean (6.7% of in-scope rows rejected, 0 duplicates removed)
+2026-11-25 00:49:21,391 - farecast.validate - INFO - 2024-04: 3514289 rows in, 408576 out of scope, 2893570 clean (6.8% of in-scope rows rejected, 0 duplicates removed)
+2026-11-25 00:49:26,082 - farecast.validate - INFO - 2024-05: 3723833 rows in, 404666 out of scope, 3092204 clean (6.8% of in-scope rows rejected, 0 duplicates removed)
+2026-11-25 00:49:29,571 - farecast.validate - INFO - 2024-06: 3539193 rows in, 410781 out of scope, 2910535 clean (7.0% of in-scope rows rejected, 0 duplicates removed)
+2026-11-25 00:49:32,948 - farecast.validate - INFO - 2025-01: 3475226 rows in, 540149 out of scope, 2724704 clean (7.2% of in-scope rows rejected, 0 duplicates removed)
+2026-11-25 00:49:36,465 - farecast.validate - INFO - 2025-02: 3577543 rows in, 806937 out of scope, 2574337 clean (7.1% of in-scope rows rejected, 0 duplicates removed)
+2026-11-25 00:49:40,334 - farecast.validate - INFO - 2025-03: 4145257 rows in, 916663 out of scope, 2980855 clean (7.7% of in-scope rows rejected, 0 duplicates removed)
+2026-11-25 00:50:19,119 - farecast.tracking - INFO - Stage 'validate' success in 75.7s (rows in=31530119, out=25418508, 416416.0 rows/s)
+2026-11-25 00:50:57,405 - farecast.tracking - INFO - Stage 'featurize' success in 36.7s (rows in=17214189, out=1900375, 468470.6 rows/s)
+2026-11-25 00:51:02,353 - farecast.tracking - INFO - Stage 'prepare_incoming' success in 4.3s (rows in=2724704, out=299819, 631563.0 rows/s)
+2026-11-25 00:53:29,163 - farecast.train - INFO - Logged model run 838c333df4f24e00aec5e22dabb1a12d, registered version 2 (@challenger)
+2026-11-25 00:53:29,220 - farecast.tracking - INFO - Stage 'train' success in 145.0s (rows in=1700437, out=200399, 11724.3 rows/s)
+2026-11-25 00:53:35,444 - farecast.evaluate - INFO - Champion v1 fare MAE on this test set: 2.423
+2026-11-25 00:53:36,026 - farecast.evaluate - INFO - Model v2 promoted (fare MAE 2.392 <= champion 2.423)
+2026-11-25 00:53:36,295 - farecast.tracking - INFO - Stage 'evaluate' success in 5.3s (rows in=199938, out=None, 37568.3 rows/s)
+2026-11-25 00:53:38,399 - farecast.drift - INFO - Scoring the model in service: v2 (models:/farecast@champion)
+2026-11-25 00:53:40,836 - farecast.drift - INFO - Drift check for 2025-01: detected=False []
+2026-11-25 00:53:41,135 - farecast.tracking - INFO - Stage 'drift' success in 2.9s (rows in=599819, out=None, 204325.9 rows/s)
+2026-11-25 00:53:41,711 - farecast.worker - INFO - Committed: pipeline: job 3 (retrain): train window -> 2024-02..2025-01
+2026-11-25 01:11:09,470 - farecast.worker - WARNING - Job 4 was still running from a previous worker; marked failed
+## kernel log, previous boot (journalctl -k -b -1)
+Nov 24 19:42:03 mac kernel: grafana invoked oom-killer: gfp_mask=0x140cca(GFP_HIGHUSER_MOVABLE|__GFP_COMP), order=0, oom_score_adj=0
+Nov 24 19:42:03 mac kernel: Out of memory: Killed process 230446 (java) total-vm:10437036kB, anon-rss:5224516kB, file-rss:496kB, shmem-rss:280kB, UID:1000 pgtables:11160kB oom_score_adj:100
+Nov 24 19:43:53 mac systemd-journald[377]: Journal stopped
+## model server container log (UTC)
+2026-11-24 14:09:51,812 - model_server - INFO - Smoke test of v1 passed (fare $85.86, 20 ms, run c913e12bb5244292aa05a0953358b07e)
+2026-11-24 19:14:13,014 - model_server - INFO - Smoke test of v1 passed (fare $85.86, 19 ms, run c913e12bb5244292aa05a0953358b07e)
+2026-11-24 19:23:43,558 - model_server - INFO - Champion changed v1 -> v2; reloading
+2026-11-24 19:23:49,630 - model_server - INFO - Smoke test of v2 passed (fare $86.09, 17 ms, run 838c333df4f24e00aec5e22dabb1a12d)
+2026-11-24 19:24:19,643 - model_server - INFO - Champion changed v2 -> v1; reloading
+2026-11-24 19:24:26,212 - model_server - INFO - Smoke test of v1 passed (fare $85.86, 24 ms, run c913e12bb5244292aa05a0953358b07e)
+2026-11-24 19:41:56,964 - model_server - INFO - Champion changed v1 -> v2; reloading
+2026-11-24 19:42:01,526 - model_server - INFO - Smoke test of v2 passed (fare $86.09, 17 ms, run 838c333df4f24e00aec5e22dabb1a12d)
+## backend container log (UTC): alerts received
+2026-11-24 14:11:26,807 - farecast_api - WARNING - Alert DataDriftDetected is firing: Incoming data has drifted from the training data
+2026-11-24 19:14:51,823 - farecast_api - WARNING - Alert DataDriftDetected is firing: Incoming data has drifted from the training data
+2026-11-24 19:23:51,829 - farecast_api - WARNING - Alert DataDriftDetected is resolved: Incoming data has drifted from the training data
+## job queue (GET /api/v1/pipeline/jobs), timestamps UTC
+1 ingest_month succeeded console created 2026-11-24T14:10:33+00:00 started 2026-11-24T14:10:33+00:00 finished 2026-11-24T14:10:41+00:00 | incoming month 2024-06 -> 2025-01; dvc exp run job-1-ingest_month succeeded
+2 retrain failed alert:DataDriftDetected created 2026-11-24T14:11:26+00:00 started 2026-11-24T14:11:31+00:00 finished 2026-11-24T19:16:26+00:00 | Spark (featurize, 5 GB driver) was OOM-killed at 19:42:03 and the VM restarted; workspace restored with the wo
+3 retrain succeeded console created 2026-11-24T19:18:56+00:00 started 2026-11-24T19:19:01+00:00 finished 2026-11-24T19:23:42+00:00 | train window -> 2024-02..2025-01; dvc exp run job-3-retrain succeeded
+4 run_pipeline failed console created 2026-11-24T19:41:09+00:00 started 2026-11-24T19:41:09+00:00 finished 2026-11-24T19:41:09+00:00 | worker restarted
+## Prometheus ALERTS{alertname=DataDriftDetected} (firing samples), UTC
+# (no staleness markers were written when the VM shut down at 14:13:53 UTC, so query_range repeats the last sample for the 5-minute lookback: the first firing run really ends at the shutdown)
+state=firing from 14:11:30 to 14:18:30 UTC
+state=firing from 19:14:45 to 19:23:30 UTC
+state=pending from 14:11:00 to 14:11:15 UTC
+state=pending from 19:14:30 to 19:14:30 UTC
+## boot time of the current boot (uptime -s), IST
+2026-11-25 00:43:57
+## commit times (git log), IST
+ed88b52 2026-11-25 00:46:26 +0530 Spark driver_memory 4g: 5g was OOM-killed during the rehearsal retrain
+e483eb9 2026-11-25 00:46:26 +0530 Worker recovery also restores git-tracked reports the failed run deleted
+941ac45 2026-11-25 00:53:41 +0530 pipeline: job 3 (retrain): train window -> 2024-02..2025-01
+0c2be6c 2026-11-24 19:40:41 +0530 pipeline: job 1 (ingest_month): incoming month 2024-06 -> 2025-01

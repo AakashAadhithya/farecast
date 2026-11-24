@@ -1,0 +1,75 @@
+=== 00:47:34
+               total        used        free      shared  buff/cache   available
+Mem:            15Gi       7.3Gi       2.7Gi        94Mi       5.3Gi       7.7Gi
+Swap:          4.0Gi          0B       4.0Gi
+MB 00:47:34 used 7503 available 7930 swap_used 0
+=== 00:48:04
+               total        used        free      shared  buff/cache   available
+Mem:            15Gi       7.3Gi       2.8Gi        93Mi       5.3Gi       7.8Gi
+Swap:          4.0Gi          0B       4.0Gi
+MB 00:48:04 used 7480 available 7953 swap_used 0
+=== 00:48:34
+               total        used        free      shared  buff/cache   available
+Mem:            15Gi       7.3Gi       2.8Gi        93Mi       5.3Gi       7.8Gi
+Swap:          4.0Gi          0B       4.0Gi
+MB 00:48:34 used 7464 available 7969 swap_used 0
+=== 00:49:04
+               total        used        free      shared  buff/cache   available
+Mem:            15Gi       7.8Gi       1.9Gi        96Mi       5.6Gi       7.3Gi
+Swap:          4.0Gi          0B       4.0Gi
+MB 00:49:04 used 8009 available 7424 swap_used 0
+=== 00:49:34
+               total        used        free      shared  buff/cache   available
+Mem:            15Gi        10Gi       310Mi        80Mi       4.7Gi       4.7Gi
+Swap:          4.0Gi        17Mi       4.0Gi
+MB 00:49:34 used 10616 available 4817 swap_used 17
+=== 00:50:04
+               total        used        free      shared  buff/cache   available
+Mem:            15Gi        10Gi       489Mi        66Mi       4.4Gi       4.6Gi
+Swap:          4.0Gi       1.0Gi       3.0Gi
+MB 00:50:04 used 10756 available 4677 swap_used 1003
+=== 00:50:34
+               total        used        free      shared  buff/cache   available
+Mem:            15Gi        10Gi       1.0Gi        69Mi       4.1Gi       4.8Gi
+Swap:          4.0Gi       740Mi       3.3Gi
+MB 00:50:34 used 10499 available 4935 swap_used 740
+=== 00:51:04
+               total        used        free      shared  buff/cache   available
+Mem:            15Gi       7.8Gi       4.1Gi        70Mi       3.5Gi       7.3Gi
+Swap:          4.0Gi       763Mi       3.3Gi
+MB 00:51:04 used 7945 available 7489 swap_used 763
+=== 00:51:34
+               total        used        free      shared  buff/cache   available
+Mem:            15Gi       8.0Gi       3.8Gi        69Mi       3.6Gi       7.1Gi
+Swap:          4.0Gi       763Mi       3.3Gi
+MB 00:51:34 used 8212 available 7221 swap_used 763
+=== 00:52:04
+               total        used        free      shared  buff/cache   available
+Mem:            15Gi       8.0Gi       3.8Gi        69Mi       3.6Gi       7.0Gi
+Swap:          4.0Gi       739Mi       3.3Gi
+MB 00:52:04 used 8232 available 7201 swap_used 739
+=== 00:52:34
+               total        used        free      shared  buff/cache   available
+Mem:            15Gi       8.1Gi       3.7Gi        69Mi       3.6Gi       7.0Gi
+Swap:          4.0Gi       739Mi       3.3Gi
+MB 00:52:34 used 8255 available 7178 swap_used 739
+=== 00:53:04
+               total        used        free      shared  buff/cache   available
+Mem:            15Gi       8.1Gi       3.7Gi        69Mi       3.6Gi       7.0Gi
+Swap:          4.0Gi       739Mi       3.3Gi
+MB 00:53:04 used 8250 available 7183 swap_used 739
+=== 00:53:34
+               total        used        free      shared  buff/cache   available
+Mem:            15Gi       7.4Gi       4.3Gi        84Mi       3.7Gi       7.7Gi
+Swap:          4.0Gi       739Mi       3.3Gi
+MB 00:53:34 used 7574 available 7859 swap_used 739
+=== 00:54:04
+               total        used        free      shared  buff/cache   available
+Mem:            15Gi       6.9Gi       4.4Gi        85Mi       4.1Gi       8.2Gi
+Swap:          4.0Gi       702Mi       3.3Gi
+MB 00:54:04 used 7068 available 8365 swap_used 702
+=== 00:54:34
+               total        used        free      shared  buff/cache   available
+Mem:            15Gi       7.0Gi       4.3Gi        85Mi       4.1Gi       8.1Gi
+Swap:          4.0Gi       702Mi       3.3Gi
+MB 00:54:34 used 7154 available 8279 swap_used 702

@@ -1,0 +1,58 @@
+{
+  "incoming_month": "2025-01",
+  "train_months": [
+    "2024-02",
+    "2024-03",
+    "2024-04",
+    "2024-05",
+    "2024-06",
+    "2025-01"
+  ],
+  "model_source": "models:/farecast@champion",
+  "champion_version": "2",
+  "model_version": "2",
+  "generated_at": "2026-11-24T19:23:39+00:00",
+  "incoming_rows": 299819,
+  "feature_psi": {
+    "pickup_hour": 0.0005,
+    "pickup_dow": 0.0062,
+    "passenger_count": 0.0002,
+    "pu_borough": 0.0001,
+    "do_borough": 0.0,
+    "pair_median_distance": 0.0004
+  },
+  "max_feature_psi": 0.0062,
+  "target_ks": {
+    "fare": 0.0041,
+    "duration": 0.0038
+  },
+  "target_shift": {
+    "fare": {
+      "train_median": 17.5,
+      "incoming_median": 17.55
+    },
+    "duration": {
+      "train_median": 11.2,
+      "incoming_median": 11.167
+    }
+  },
+  "performance": {
+    "fare": {
+      "incoming_mae": 2.4115,
+      "test_mae": 2.3924,
+      "mae_increase": 0.008
+    },
+    "duration": {
+      "incoming_mae": 3.0031,
+      "test_mae": 3.031,
+      "mae_increase": -0.0092
+    }
+  },
+  "drift_detected": false,
+  "reasons": [],
+  "thresholds": {
+    "psi": 0.025,
+    "ks": 0.064,
+    "max_mae_increase": 0.229
+  }
+}

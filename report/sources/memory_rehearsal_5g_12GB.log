@@ -1,0 +1,20 @@
+=== 19:40:23
+               total        used        free      shared  buff/cache   available
+Mem:            11Gi       7.9Gi       166Mi       113Mi       3.3Gi       3.2Gi
+Swap:          4.0Gi       1.6Gi       2.4Gi
+MB 19:40:23 used 8088 available 3321 swap_used 1650
+=== 19:40:53
+               total        used        free      shared  buff/cache   available
+Mem:            11Gi       7.7Gi       494Mi       110Mi       3.2Gi       3.5Gi
+Swap:          4.0Gi       2.0Gi       2.0Gi
+MB 19:40:53 used 7836 available 3573 swap_used 2069
+=== 19:41:23
+               total        used        free      shared  buff/cache   available
+Mem:            11Gi       7.7Gi       474Mi       109Mi       3.2Gi       3.5Gi
+Swap:          4.0Gi       2.0Gi       2.0Gi
+MB 19:41:23 used 7847 available 3562 swap_used 2048
+=== 19:41:54
+               total        used        free      shared  buff/cache   available
+Mem:            11Gi        10Gi       123Mi        79Mi       674Mi       493Mi
+Swap:          4.0Gi       4.0Gi        36Ki
+MB 19:41:58 used 11050 available 359 swap_used 4095

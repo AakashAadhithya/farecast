@@ -1,0 +1,9 @@
+# LaTeX build files (the PDF is kept)
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+!sources/*.log
