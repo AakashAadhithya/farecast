@@ -32,8 +32,9 @@ class FakeResponse:
 
 @pytest.fixture
 def supervisor(monkeypatch):
+    # A real MlflowClient would create a local mlflow.db in the working directory.
+    monkeypatch.setattr(serve, "MlflowClient", FakeRegistry)
     sup = serve.Supervisor()
-    sup.client = FakeRegistry()
     started = []
 
     def fake_start(version):
