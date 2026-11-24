@@ -38,11 +38,6 @@ class Settings:
         default_factory=lambda: Path(os.environ.get("BACKEND_DATA_DIR", "backend_data")).resolve()
     )
     api_key: str = field(default_factory=lambda: os.environ.get("FARECAST_API_KEY", "change-me"))
-    cors_origins: tuple[str, ...] = field(
-        default_factory=lambda: tuple(
-            o.strip() for o in os.environ.get("CORS_ORIGINS", "*").split(",") if o.strip()
-        )
-    )
     model_timeout_s: float = field(
         default_factory=lambda: float(os.environ.get("MODEL_TIMEOUT_S", "5"))
     )
@@ -50,6 +45,8 @@ class Settings:
     live_mae_window: int = field(
         default_factory=lambda: int(os.environ.get("LIVE_MAE_WINDOW", "200"))
     )
+    # Prometheus metrics are served on their own port (0 disables the server, e.g. in tests).
+    metrics_port: int = field(default_factory=lambda: int(os.environ.get("METRICS_PORT", "18000")))
 
     @property
     def reports_dir(self) -> Path:

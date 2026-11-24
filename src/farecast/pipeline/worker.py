@@ -5,10 +5,16 @@ pipeline needs Java, Spark, the full dataset and the git repository. So the back
 *queues* jobs (from the Pipeline Console or from a Prometheus drift alert), and this
 worker, running next to the repository, *executes* them.
 
+Every job is a DVC experiment (DA3408 Lecture 11):
+``dvc exp run --name job-<id>-<type> -S key=<json value>``. DVC writes the new parameter
+values into params.yaml (keeping its comments), re-runs only the stages they affect and
+records the experiment.
+
 Job types:
-    run_pipeline   run ``dvc repro`` (re-runs only stages whose inputs changed)
-    ingest_month   make a new month the monitored month, then ``dvc repro``
-    retrain        roll the training window forward to include the newest data, then ``dvc repro``
+    run_pipeline   no parameter change (re-runs only stages whose inputs changed)
+    ingest_month   -S data.incoming_month (and data.available_months if the month is new)
+    retrain        -S data.train_months: the newest ``retrain.window_months`` months up to the
+                   incoming month
 
 After a successful job the worker commits params.yaml and dvc.lock, so every automated
 retrain is reproducible from a git commit, and pushes data to the DVC remote.
@@ -19,7 +25,9 @@ Run it with:  python -m farecast.pipeline.worker      (or: make worker)
 from __future__ import annotations
 
 import argparse
+import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -27,13 +35,42 @@ from typing import Any
 
 import requests
 
-from farecast.config import PARAMS_PATH, PROJECT_ROOT
-from farecast.exceptions import PipelineJobError
+from farecast.config import PARAMS_PATH, PROJECT_ROOT, load_params, require
+from farecast.exceptions import ConfigError, PipelineJobError
 from farecast.logging_utils import get_logger
-from farecast.pipeline.params_editor import roll_train_window, set_incoming_month
 
 logger = get_logger("farecast.worker")
 LOG_TAIL_LINES = 60
+MONTH_PATTERN = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
+
+
+def validate_month(month: Any) -> str:
+    """Raise ConfigError unless ``month`` looks like YYYY-MM."""
+    if not isinstance(month, str) or not MONTH_PATTERN.match(month):
+        raise ConfigError(f"Invalid month '{month}', expected YYYY-MM")
+    return month
+
+
+def next_train_window(params: dict[str, Any]) -> list[str]:
+    """The newest ``retrain.window_months`` available months up to the incoming month.
+
+    Example: available = 2024-01..2024-06 and 2025-01..03, incoming = 2025-01, window = 6
+    gives 2024-02..2024-06 + 2025-01.
+    """
+    window = int(require(params, "retrain.window_months"))
+    incoming = validate_month(str(require(params, "data.incoming_month")))
+    eligible = sorted(
+        str(m) for m in require(params, "data.available_months") if str(m) <= incoming
+    )
+    return eligible[-window:]
+
+
+def experiment_command(name: str, changes: dict[str, Any]) -> list[str]:
+    """``dvc exp run --name <name> -S key=<json value> ...``"""
+    cmd = ["dvc", "exp", "run", "--name", name]
+    for key, value in changes.items():
+        cmd += ["-S", f"{key}={json.dumps(value)}"]
+    return cmd
 
 
 class BackendClient:
@@ -93,36 +130,42 @@ def git_commit(message: str, env: dict[str, str]) -> None:
         logger.info("Committed: %s", message)
 
 
-def execute(job: dict[str, Any], use_git: bool) -> tuple[str, str]:
-    """Run one job; return (summary message, log tail). Raises PipelineJobError on failure."""
+def plan(job: dict[str, Any], params: dict[str, Any]) -> tuple[dict[str, Any], str]:
+    """Parameter changes (for -S) and a summary message for one job."""
     job_type, payload = job["job_type"], job.get("payload") or {}
-    env = {**os.environ, "FARECAST_PIPELINE_RUN_ID": f"job-{job['id']}"}
-    message = ""
-
+    data = require(params, "data")
     if job_type == "ingest_month":
-        change = set_incoming_month(PARAMS_PATH, payload["month"])
-        message = (
-            f"incoming month {change['previous_incoming_month']} -> {change['incoming_month']}"
-        )
-        if use_git:
-            git_commit(f"pipeline: monitor month {payload['month']} (job {job['id']})", env)
-    elif job_type == "retrain":
-        change = roll_train_window(PARAMS_PATH)
-        message = f"train window -> {change['train_months'][0]}..{change['train_months'][-1]}"
-        if not change["changed"]:
-            message = "train window already includes the newest data; re-running pipeline"
-        if use_git and change["changed"]:
-            git_commit(f"retrain: window {','.join(change['train_months'])} (job {job['id']})", env)
-    elif job_type != "run_pipeline":
-        raise PipelineJobError(f"Unknown job type '{job_type}'")
+        month = validate_month(payload.get("month"))
+        changes: dict[str, Any] = {"data.incoming_month": month}
+        available = [str(m) for m in data["available_months"]]
+        if month not in available:
+            changes["data.available_months"] = sorted(available + [month])
+        return changes, f"incoming month {data['incoming_month']} -> {month}"
+    if job_type == "retrain":
+        window = next_train_window(params)
+        if window == [str(m) for m in data["train_months"]]:
+            return {}, "train window already includes the newest data; re-running pipeline"
+        return {"data.train_months": window}, f"train window -> {window[0]}..{window[-1]}"
+    if job_type == "run_pipeline":
+        return {}, "pipeline is up to date"
+    raise PipelineJobError(f"Unknown job type '{job_type}'")
 
-    code, tail = run_command(["dvc", "repro"], env)
+
+def execute(job: dict[str, Any], use_git: bool) -> tuple[str, str]:
+    """Run one job as a DVC experiment; return (summary, log tail). Raises PipelineJobError."""
+    env = {**os.environ, "FARECAST_PIPELINE_RUN_ID": f"job-{job['id']}"}
+    try:
+        changes, message = plan(job, load_params(PARAMS_PATH))
+    except ConfigError as exc:
+        raise PipelineJobError(str(exc)) from exc
+    name = f"job-{job['id']}-{job['job_type']}"
+    code, tail = run_command(experiment_command(name, changes), env)
     if code != 0:
-        raise PipelineJobError(f"dvc repro failed with exit code {code}", tail)
+        raise PipelineJobError(f"dvc exp run failed with exit code {code}", tail)
     if use_git:
-        git_commit(f"pipeline: dvc.lock after job {job['id']} ({job_type})", env)
+        git_commit(f"pipeline: job {job['id']} ({job['job_type']}): {message}", env)
         run_command(["dvc", "push"], env)
-    return (message or "pipeline is up to date") + "; dvc repro succeeded", tail
+    return f"{message}; dvc exp run {name} succeeded", tail
 
 
 def main(argv: list[str] | None = None) -> None:

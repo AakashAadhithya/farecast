@@ -1,14 +1,14 @@
 {
-  "window_rows": 17138613,
+  "window_rows": 17138612,
   "rows_per_split": {
-    "train": 15818306,
-    "valid": 666963,
-    "test": 653344
+    "train": 15818305,
+    "test": 653344,
+    "valid": 666963
   },
   "sampled_rows": {
-    "train": 1499621,
-    "valid": 199674,
-    "test": 200636
+    "train": 1501047,
+    "valid": 199894,
+    "test": 199724
   },
   "zone_pairs": 13497,
   "train_trips_covered_by_pair_stats": 0.9988,

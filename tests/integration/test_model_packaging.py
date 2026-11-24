@@ -16,13 +16,18 @@ from farecast.models.pyfunc_model import OUTPUT_COLUMNS, FareCastModel
 
 pytestmark = pytest.mark.integration
 SRC = Path(__file__).resolve().parents[2] / "src" / "farecast"
+RUN_ID = "0123456789abcdef0123456789abcdef"
 
 
 @pytest.fixture(scope="module")
 def saved_model(trained, artifacts, tmp_path_factory):
     tmp = tmp_path_factory.mktemp("model")
     joblib.dump(
-        {"predictors": trained["predictors"], "intervals": trained["intervals"], "meta": {}},
+        {
+            "predictors": trained["predictors"],
+            "intervals": trained["intervals"],
+            "meta": {"run_id": RUN_ID},
+        },
         tmp / "bundle.joblib",
     )
     artifacts.save(tmp / "feature_artifacts")
@@ -40,6 +45,7 @@ def saved_model(trained, artifacts, tmp_path_factory):
         trained["intervals"],
         artifacts,
     )
+    model.meta = {"run_id": RUN_ID}
     signature = infer_signature(example, model.predict(None, example), params={"explain": True})
     path = tmp / "farecast_model"
     mlflow.pyfunc.save_model(
@@ -61,6 +67,7 @@ def test_i05_pyfunc_round_trip(saved_model, request_frame):
     assert list(out.columns) == OUTPUT_COLUMNS
     assert len(out) == len(request_frame)
     assert json.loads(out.loc[0, "explanation"])
+    assert (out["model_run_id"] == RUN_ID).all()  # every answer names its training run
 
 
 def test_i06_signature_rejects_bad_columns(saved_model):

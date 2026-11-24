@@ -1,0 +1,19 @@
+# Streamlit settings for the FareCast app.
+
+[theme]
+base = "light"
+primaryColor = "#F7B500"            # NYC taxi yellow
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F5F3EC"
+textColor = "#1F1F1F"
+
+[server]
+headless = true
+port = 8501
+address = "0.0.0.0"
+
+[browser]
+gatherUsageStats = false            # no usage statistics leave the VM
+
+[client]
+toolbarMode = "minimal"

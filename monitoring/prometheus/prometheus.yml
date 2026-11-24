@@ -14,7 +14,7 @@ rule_files:
 scrape_configs:
   - job_name: "backend"            # API traffic, latency, predictions, drift, pipeline, live MAE
     static_configs:
-      - targets: ["backend:8000"]
+      - targets: ["backend:18000"]   # prometheus_client.start_http_server (METRICS_PORT)
 
   - job_name: "model_server"       # serving status, model version, reloads
     static_configs:

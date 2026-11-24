@@ -6,6 +6,10 @@ offline that still exercises every code path, so this module generates files wit
 - the TLC column names and types (including type differences between years),
 - realistic structure (fare grows with distance and time, rush hours are slower),
 - deliberately bad rows (negative fares, zero distance, unknown zones, null fields),
+- Flex Fare trips (payment_type 0, about 5% in 2024 and 15% in 2025) with null
+  passenger_count, RatecodeID, store_and_fwd_flag, congestion_surcharge and Airport_fee,
+  exactly as in the real files,
+- a few exact duplicate records,
 - a 2025 congestion fee on Manhattan trips, so drift detection has something to find.
 
 Usage (from the project root):
@@ -29,6 +33,15 @@ BOROUGH_BLOCKS = [  # (borough, first zone id, last zone id, pickup weight)
     ("Staten Island", 231, 263, 0.1),
 ]
 AIRPORTS = {1: "Newark Airport", 132: "JFK Airport", 138: "LaGuardia Airport"}
+FLEX_FARE_SHARE = {"2024": 0.05, "2025": 0.15}  # payment_type 0 rows, as in the real data
+DUPLICATE_SHARE = 0.002
+FLEX_NULL_COLUMNS = [
+    "passenger_count",
+    "RatecodeID",
+    "store_and_fwd_flag",
+    "congestion_surcharge",
+    "Airport_fee",
+]
 CENTERS = {
     "EWR": (-14, 0),
     "Queens": (10, 3),
@@ -135,7 +148,8 @@ def make_month(month: str, rows: int, zones: pd.DataFrame, seed: int = 0) -> pd.
     )
     if month >= "2025-01":
         df["cbd_congestion_fee"] = cbd_fee
-        df["passenger_count"] = df["passenger_count"].astype("int64")  # type change between years
+        # Type change between years; nullable Int64, because Flex Fare rows have no count.
+        df["passenger_count"] = df["passenger_count"].astype("Int64")
 
     # Inject the kinds of bad rows found in the real files (about 4%).
     bad = rng.random(rows)
@@ -144,6 +158,18 @@ def make_month(month: str, rows: int, zones: pd.DataFrame, seed: int = 0) -> pd.
     df.loc[(bad >= 0.02) & (bad < 0.025), "PULocationID"] = 264
     df.loc[(bad >= 0.025) & (bad < 0.03), "tpep_dropoff_datetime"] = df["tpep_pickup_datetime"]
     df.loc[(bad >= 0.03) & (bad < 0.04), "passenger_count"] = np.nan
+
+    # Flex Fare trips: payment_type 0 with the same columns null as in the real files.
+    flex = (bad >= 0.04) & (rng.random(rows) < FLEX_FARE_SHARE[month[:4]] / 0.96)
+    df.loc[flex, "payment_type"] = 0
+    df["store_and_fwd_flag"] = df["store_and_fwd_flag"].astype(object)
+    df.loc[flex, FLEX_NULL_COLUMNS] = None
+
+    # A few exact duplicates of clean rows replace the last rows (the row count is unchanged).
+    n_dup = max(1, int(rows * DUPLICATE_SHARE))
+    clean_idx = np.flatnonzero((bad >= 0.04) & ~flex)
+    sources = rng.choice(clean_idx[clean_idx < rows - n_dup], n_dup, replace=False)
+    df = pd.concat([df.iloc[: rows - n_dup], df.iloc[sources]], ignore_index=True)
     return df
 
 

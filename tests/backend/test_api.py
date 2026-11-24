@@ -41,6 +41,7 @@ class FakeModel:
                 "duration_low": 33.0,
                 "duration_high": 52.0,
                 "fare_baseline": 21.5,
+                "model_run_id": "r3",
                 "explanation": json.dumps(
                     [
                         {"factor": "Route and distance", "impact": 27.1},
@@ -64,6 +65,9 @@ class FakeRegistry:
 
     def champion_version(self):
         return self.champion["version"]
+
+    def version_for_run(self, run_id):
+        return {"r3": "3", "r2": "2"}.get(run_id)
 
     def rollback(self):
         self.champion, self.previous = self.previous, self.champion
@@ -113,7 +117,9 @@ def project(tmp_path, zones):
 
 @pytest.fixture
 def client(project, tmp_path):
-    settings = Settings(project_dir=project, data_dir=tmp_path / "db", api_key=API_KEY)
+    settings = Settings(
+        project_dir=project, data_dir=tmp_path / "db", api_key=API_KEY, metrics_port=0
+    )
     app = create_app(settings)
     app.state.model_client = FakeModel()
     app.state.registry = FakeRegistry()
@@ -149,6 +155,7 @@ def test_b03_predict_returns_estimate_and_explanation(client):
     assert body["fare"] == {"estimate": 52.3, "low": 47.0, "high": 60.1}
     assert body["explanation"][0]["factor"] == "Route and distance"
     assert body["model_version"] == "3" and body["dropoff_zone"].startswith("JFK")
+    assert body["model_run_id"] == "r3"
     assert resp.headers["X-Request-ID"]
 
 
@@ -292,17 +299,29 @@ def test_b12_pipeline_status_and_dag(client):
 
 
 def test_b13_metrics_exposed_for_prometheus(client):
-    client.post("/api/v1/predict", json=TRIP)
-    text = client.get("/metrics").text
+    """Counters, histograms, Summaries (_sum/_count) and refreshed pipeline gauges."""
+    from prometheus_client import REGISTRY, generate_latest
+
+    client.post("/api/v1/predict", json=TRIP, headers={"X-Client-Id": "session-42"})
+    client.post("/api/v1/predict", json=TRIP)  # no session ID: counted by source IP
+    client.app.state.refresher.refresh_once()
+    text = generate_latest(REGISTRY).decode()
     for name in (
         "farecast_http_requests_total",
         "farecast_predicted_fare_dollars_bucket",
+        'farecast_api_calls_total{client="session-42",endpoint="/api/v1/predict"}',
+        'farecast_api_calls_total{client="testclient",endpoint="/api/v1/predict"}',
+        'farecast_request_input_bytes_count{endpoint="/api/v1/predict"}',
+        "farecast_predict_runtime_seconds_sum",
+        "farecast_predict_runtime_seconds_count",
         'farecast_drift_psi{feature="pickup_hour"} 0.31',
         "farecast_drift_detected 1.0",
         'farecast_pipeline_stage_throughput_rows_per_second{stage="validate"} 100.0',
         'farecast_model_test_mae{target="fare"} 3.1',
+        'farecast_pipeline_jobs{status="queued"} 0.0',
     ):
         assert name in text, name
+    assert client.get("/metrics").status_code == 404  # metrics live on their own port now
 
 
 def test_b14_model_client_maps_failures(monkeypatch):
@@ -331,3 +350,96 @@ def test_b14_model_client_maps_failures(monkeypatch):
     monkeypatch.setattr(session, "post", lambda *a, **k: Resp(200, {"unexpected": 1}))
     with pytest.raises(ModelServerError):
         client.predict([{}])
+
+
+def test_b15_version_comes_from_the_answering_run(client):
+    """The served model_run_id decides the reported version, not the (possibly moved) alias."""
+    client.app.state.registry.champion = {"version": "9", "run_id": "r9", "tags": []}
+    body = client.post("/api/v1/predict", json=TRIP).json()
+    assert body["model_run_id"] == "r3" and body["model_version"] == "3"
+
+
+def test_b16_registry_run_lookup_is_cached(monkeypatch):
+    """version_for_run asks MLflow once per run (search by run_id) and caches the answer."""
+    from farecast_api.services import registry_client
+    from farecast_api.services.registry_client import RegistryClient
+
+    calls = []
+
+    class Resp:
+        status_code = 200
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"model_versions": [{"name": "farecast", "version": "4", "run_id": "abc"}]}
+
+    def fake_get(url, params=None, timeout=None):
+        calls.append((url, params))
+        return Resp()
+
+    monkeypatch.setattr(registry_client.requests, "get", fake_get)
+    reg = RegistryClient("http://mlflow:5000", "farecast", "champion", "previous")
+    assert reg.version_for_run("abc") == "4" and reg.version_for_run("abc") == "4"
+    assert len(calls) == 1 and calls[0][1] == {"filter": "run_id='abc'"}
+    assert calls[0][0].endswith("/model-versions/search")
+    assert reg.version_for_run(None) is None
+
+
+def test_b17_metrics_server_on_separate_port(project, tmp_path):
+    """With METRICS_PORT set, /metrics is served by start_http_server on that port."""
+    import socket
+
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    settings = Settings(
+        project_dir=project, data_dir=tmp_path / "db2", api_key=API_KEY, metrics_port=port
+    )
+    app = create_app(settings)
+    app.state.model_client, app.state.registry = FakeModel(), FakeRegistry()
+    with TestClient(app):
+        text = requests.get(f"http://127.0.0.1:{port}/metrics", timeout=5).text
+    assert "farecast_drift_detected 1.0" in text and "farecast_api_calls_total" in text
+
+
+def test_b18_stale_gauge_labels_are_removed(client, project):
+    """A feature that leaves the drift report also leaves the metrics."""
+    from prometheus_client import REGISTRY, generate_latest
+
+    client.app.state.refresher.refresh_once()
+    (project / "reports" / "drift.json").write_text(
+        json.dumps({"drift_detected": False, "feature_psi": {"pickup_dow": 0.01}})
+    )
+    client.app.state.refresher.refresh_once()
+    text = generate_latest(REGISTRY).decode()
+    assert 'farecast_drift_psi{feature="pickup_dow"} 0.01' in text
+    assert 'feature="pickup_hour"' not in text and "farecast_drift_detected 0.0" in text
+
+
+def test_b19_data_docs_served_when_built(client, project):
+    """/data-docs serves the Great Expectations site; before validate has run it is a 404."""
+    assert client.get("/data-docs/").status_code == 404
+    docs = project / "reports" / "data_docs"
+    docs.mkdir()
+    (docs / "index.html").write_text("<html><title>Data Docs</title></html>")
+    resp = client.get("/data-docs/")
+    assert resp.status_code == 200 and "Data Docs" in resp.text
+    assert client.get("/").json()["data_docs"] == "/data-docs/"
+
+
+def test_b20_importing_the_app_creates_no_files(tmp_path):
+    """`import farecast_api.main` (which builds the module-level app) writes nothing to the cwd."""
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    backend = Path(__file__).resolve().parents[2] / "backend"
+    env = {**os.environ, "PYTHONPATH": str(backend), "PYTHONDONTWRITEBYTECODE": "1"}
+    env.pop("BACKEND_DATA_DIR", None)
+    subprocess.run(
+        [sys.executable, "-c", "import farecast_api.main"], cwd=tmp_path, env=env, check=True
+    )
+    assert list(tmp_path.iterdir()) == []

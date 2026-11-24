@@ -7,12 +7,20 @@ Why a supervisor?
     (rollback), so this small process watches the registry and restarts the MLflow server
     whenever ``models:/farecast@champion`` points to a different version.
 
+Post-deployment smoke test (DA3408 Module 4): after loading a new champion it sends one
+fixed request and checks HTTP 200, that the answer's ``model_run_id`` is the champion
+version's run ID (/ping alone can be answered by an old process still holding the port),
+a fare between $3 and $500 and a latency under 2 s. If any check fails, it moves
+``@champion`` back to the version that was serving before, restarts it and counts an
+automatic rollback.
+
 It also exposes Prometheus metrics on METRICS_PORT:
     farecast_model_server_up                 1 while /ping answers
     farecast_model_server_version            version number currently served
     farecast_model_server_reloads_total      model swaps (new champion or rollback)
     farecast_model_server_crashes_total      unexpected exits of the serving process
     farecast_model_server_registry_errors_total  failed registry look-ups
+    farecast_model_server_rollbacks_total    automatic rollbacks after a failed smoke test
 """
 
 from __future__ import annotations
@@ -43,12 +51,29 @@ METRICS_PORT = int(os.environ.get("METRICS_PORT", "8001"))
 POLL_SECONDS = float(os.environ.get("POLL_SECONDS", "30"))
 WORKERS = os.environ.get("SERVE_WORKERS", "2")
 STARTUP_TIMEOUT_S = 180
+SMOKE_MAX_LATENCY_S = float(os.environ.get("SMOKE_MAX_LATENCY_S", "2"))
+SMOKE_FARE_RANGE = (3.0, 500.0)
+SMOKE_REQUEST = {  # a fixed, ordinary trip: Midtown to JFK on a weekday evening
+    "dataframe_records": [
+        {
+            "pickup_zone_id": 161,
+            "dropoff_zone_id": 132,
+            "pickup_datetime": "2024-06-14T17:30:00",
+            "passenger_count": 1,
+        }
+    ],
+    "params": {"explain": False},
+}
 
 UP = Gauge("farecast_model_server_up", "1 while the model server answers /ping")
 VERSION = Gauge("farecast_model_server_version", "Model version currently served")
 RELOADS = Counter("farecast_model_server_reloads_total", "Times a new model version was loaded")
 CRASHES = Counter("farecast_model_server_crashes_total", "Unexpected exits of the serving process")
 REGISTRY_ERRORS = Counter("farecast_model_server_registry_errors_total", "Failed registry look-ups")
+ROLLBACKS = Counter(
+    "farecast_model_server_rollbacks_total",
+    "Automatic rollbacks after a failed post-deployment smoke test",
+)
 
 
 class Supervisor:
@@ -131,6 +156,69 @@ class Supervisor:
         log.error("Model v%s did not become ready", version)
         self.stop()
 
+    def expected_run_id(self, version: str) -> str | None:
+        try:
+            return self.client.get_model_version(MODEL_NAME, version).run_id
+        except (MlflowException, requests.RequestException) as exc:
+            REGISTRY_ERRORS.inc()
+            log.warning("Could not read the run ID of v%s: %s", version, exc)
+            return None
+
+    def smoke_test(self, version: str) -> tuple[bool, str]:
+        """Send the fixed smoke request to the freshly started server; return (passed, detail)."""
+        if self.proc is None or self.version != version:
+            return False, f"v{version} did not start"
+        expected = self.expected_run_id(version)
+        start = time.perf_counter()
+        try:
+            resp = requests.post(
+                f"http://127.0.0.1:{SERVE_PORT}/invocations", json=SMOKE_REQUEST, timeout=10
+            )
+        except requests.RequestException as exc:
+            return False, f"request failed: {exc}"
+        latency = time.perf_counter() - start
+        if resp.status_code != 200:
+            return False, f"HTTP {resp.status_code}: {resp.text[:200]}"
+        try:
+            answer = resp.json()["predictions"][0]
+            fare = float(answer["fare_estimate"])
+        except (ValueError, KeyError, IndexError, TypeError):
+            return False, f"malformed answer: {resp.text[:200]}"
+        served_run = answer.get("model_run_id")
+        if not expected or served_run != expected:
+            return False, f"served model_run_id {served_run!r} is not v{version}'s run {expected!r}"
+        if not SMOKE_FARE_RANGE[0] <= fare <= SMOKE_FARE_RANGE[1]:
+            return False, f"fare {fare:.2f} outside {SMOKE_FARE_RANGE}"
+        if latency >= SMOKE_MAX_LATENCY_S:
+            return False, f"latency {latency:.2f}s >= {SMOKE_MAX_LATENCY_S}s"
+        return True, f"fare ${fare:.2f}, {1000 * latency:.0f} ms, run {served_run}"
+
+    def deploy(self, wanted: str) -> None:
+        """Serve ``wanted``; smoke-test it and roll back to the old version if it fails."""
+        previous = self.version
+        self.stop()
+        self.start(wanted)
+        passed, detail = self.smoke_test(wanted)
+        if passed:
+            log.info("Smoke test of v%s passed (%s)", wanted, detail)
+            return
+        log.error("Smoke test of v%s failed: %s", wanted, detail)
+        if previous is None or previous == wanted:
+            log.error("No earlier version to roll back to; leaving v%s as it is", wanted)
+            return
+        try:
+            self.client.set_registered_model_alias(MODEL_NAME, MODEL_ALIAS, previous)
+        except (MlflowException, requests.RequestException) as exc:
+            REGISTRY_ERRORS.inc()
+            log.error("Rollback failed: could not move @%s to v%s: %s", MODEL_ALIAS, previous, exc)
+            return
+        ROLLBACKS.inc()
+        log.warning(
+            "Automatic rollback: @%s moved back from v%s to v%s", MODEL_ALIAS, wanted, previous
+        )
+        self.stop()
+        self.start(previous)
+
     def run(self) -> None:
         start_http_server(METRICS_PORT)
         log.info(
@@ -144,8 +232,7 @@ class Supervisor:
                 if self.version is not None and wanted != self.version:
                     RELOADS.inc()
                     log.info("Champion changed v%s -> v%s; reloading", self.version, wanted)
-                self.stop()
-                self.start(wanted)
+                self.deploy(wanted)
             elif self.proc.poll() is not None:
                 CRASHES.inc()
                 log.error("Serving process exited unexpectedly; restarting v%s", self.version)

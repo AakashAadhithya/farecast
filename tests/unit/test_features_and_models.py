@@ -12,7 +12,7 @@ from farecast.exceptions import FeatureError, TrainingError
 from farecast.features.transform import FEATURES, build_model_input, group_contributions
 from farecast.models.metrics import interval_coverage, regression_metrics
 from farecast.models.predictors import PairMedianPredictor, RidgePredictor, make_predictor
-from farecast.models.pyfunc_model import OUTPUT_COLUMNS, predict_frame
+from farecast.models.pyfunc_model import PREDICTION_COLUMNS, predict_frame
 
 
 def test_u01_feature_columns_in_order(request_frame, artifacts):
@@ -96,7 +96,7 @@ def test_u09_unknown_candidate_rejected():
 def test_u10_output_contract(trained):
     """The model output has every documented column, ranges contain the estimate, valid JSON."""
     out = predict_frame(trained["X_valid"].head(20), trained["predictors"], trained["intervals"])
-    assert list(out.columns) == OUTPUT_COLUMNS
+    assert list(out.columns) == PREDICTION_COLUMNS
     assert (out["fare_low"] <= out["fare_estimate"]).all() and (
         out["fare_estimate"] <= out["fare_high"]
     ).all()

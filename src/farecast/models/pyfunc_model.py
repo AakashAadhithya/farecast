@@ -7,7 +7,8 @@ feature lookup, prediction, the fare/duration range and the explanation.
 Input columns:  pickup_zone_id, dropoff_zone_id, pickup_datetime (ISO string), passenger_count
 Output columns: fare_estimate, fare_low, fare_high,
                 duration_estimate, duration_low, duration_high,
-                fare_baseline, explanation (JSON list of {"factor", "impact"})
+                fare_baseline, explanation (JSON list of {"factor", "impact"}),
+                model_run_id (the MLflow training run, so every served answer is traceable)
 """
 
 from __future__ import annotations
@@ -26,7 +27,7 @@ MIN_FARE = 3.0
 MIN_DURATION = 1.0
 TOP_FACTORS = 4
 
-OUTPUT_COLUMNS = [
+PREDICTION_COLUMNS = [
     "fare_estimate",
     "fare_low",
     "fare_high",
@@ -36,6 +37,7 @@ OUTPUT_COLUMNS = [
     "fare_baseline",
     "explanation",
 ]
+OUTPUT_COLUMNS = PREDICTION_COLUMNS + ["model_run_id"]
 
 
 class FareCastModel(mlflow.pyfunc.PythonModel):
@@ -60,13 +62,15 @@ class FareCastModel(mlflow.pyfunc.PythonModel):
         """
         explain_flag = True if not params else bool(params.get("explain", True))
         X = build_model_input(model_input.reset_index(drop=True), self.features)
-        return predict_frame(X, self.predictors, self.intervals, explain=explain_flag)
+        out = predict_frame(X, self.predictors, self.intervals, explain=explain_flag)
+        out["model_run_id"] = str(getattr(self, "meta", {}).get("run_id", ""))
+        return out[OUTPUT_COLUMNS]
 
 
 def predict_frame(
     X: pd.DataFrame, predictors: dict, intervals: dict, explain: bool = True
 ) -> pd.DataFrame:
-    """Shared by the pyfunc model, evaluation and drift: features -> output frame."""
+    """Shared by the pyfunc model, evaluation and drift: features -> prediction columns."""
     out = pd.DataFrame(index=X.index)
     for target, minimum in (("fare", MIN_FARE), ("duration", MIN_DURATION)):
         point = np.maximum(predictors[target].predict(X), minimum)
@@ -82,7 +86,7 @@ def predict_frame(
     else:
         out["fare_baseline"] = 0.0
         out["explanation"] = "[]"
-    return out[OUTPUT_COLUMNS]
+    return out[PREDICTION_COLUMNS]
 
 
 def explain_groups(grouped: pd.DataFrame) -> list[str]:

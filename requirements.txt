@@ -4,6 +4,7 @@
 
 # Data engineering
 pyspark==3.5.10
+great_expectations==1.24.1      # data validation suites + Data Docs (validate stage)
 pyarrow==26.0.1
 pandas==2.3.3
 numpy==2.4.6
@@ -23,10 +24,11 @@ requests==2.34.2
 pyyaml==6.0.4
 prometheus-client==0.26.0
 
-# Backend (also installed here so tests can run in one environment)
+# Backend and frontend (also installed here so tests can run in one environment)
 fastapi==0.165.0
 uvicorn[standard]==0.54.0
 pydantic==2.14.4
+streamlit==1.67.0
 
 # Testing and code style
 pytest==9.2.0

@@ -50,12 +50,12 @@ report: ## regenerate docs/test_report.md from the last test run
 	$(PY) scripts/make_test_report.py
 
 lint:  ## check code style (ruff + black)
-	ruff check src backend model_server tests scripts
-	black --check src backend model_server tests scripts
+	ruff check src backend model_server frontend tests scripts
+	black --check src backend model_server frontend tests scripts
 
 format:  ## auto-format the code
-	ruff check --fix src backend model_server tests scripts
-	black src backend model_server tests scripts
+	ruff check --fix src backend model_server frontend tests scripts
+	black src backend model_server frontend tests scripts
 
 demo-drift:  ## demo: treat January 2025 as new data (expect drift -> alert -> retrain)
 	curl -s -X POST $(API)/api/v1/pipeline/jobs -H "X-API-Key: $(FARECAST_API_KEY)" \

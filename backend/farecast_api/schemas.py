@@ -51,7 +51,12 @@ class PredictResponse(BaseModel):
     explanation: list[Factor]
     pickup_zone: str
     dropoff_zone: str
-    model_version: str | None
+    model_version: str | None = Field(
+        ..., description="registry version that produced this answer (found from model_run_id)"
+    )
+    model_run_id: str | None = Field(
+        None, description="MLflow training run of the model that answered"
+    )
     latency_ms: float
 
 

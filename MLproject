@@ -2,13 +2,14 @@
 # It gives identical dev and test environments (python_env.yaml) and lets anyone
 # launch experiments with different hyperparameters, e.g.
 #   mlflow run . -e train -P num_leaves=63 -P learning_rate=0.05 --env-manager local
+# Commands set PYTHONPATH=src so the farecast package is used straight from the checkout.
 name: farecast
 
 python_env: python_env.yaml
 
 entry_points:
   main:
-    command: "dvc repro"
+    command: "PYTHONPATH=src dvc repro"
 
   train:
     parameters:
@@ -18,13 +19,13 @@ entry_points:
       recency_half_life_days: {type: float, default: 30}
       register: {type: int, default: 0}
     command: >-
-      python -m farecast.models.train
+      PYTHONPATH=src python -m farecast.models.train
       --n_estimators {n_estimators} --learning_rate {learning_rate}
       --num_leaves {num_leaves} --recency_half_life_days {recency_half_life_days}
       --register {register}
 
   evaluate:
-    command: "python -m farecast.models.evaluate"
+    command: "PYTHONPATH=src python -m farecast.models.evaluate"
 
   drift:
-    command: "python -m farecast.monitoring.drift"
+    command: "PYTHONPATH=src python -m farecast.monitoring.drift"

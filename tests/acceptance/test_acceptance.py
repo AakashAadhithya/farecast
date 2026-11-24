@@ -47,7 +47,9 @@ def test_a02_backend_latency(tmp_path, zones):
 
     (tmp_path / "data" / "raw").mkdir(parents=True)
     zones.to_csv(tmp_path / "data" / "raw" / "taxi_zone_lookup.csv", index=False)
-    app = create_app(Settings(project_dir=tmp_path, data_dir=tmp_path / "db", api_key="k"))
+    app = create_app(
+        Settings(project_dir=tmp_path, data_dir=tmp_path / "db", api_key="k", metrics_port=0)
+    )
     app.state.model_client, app.state.registry = FakeModel(), FakeRegistry()
     trip = {"pickup_zone_id": 161, "dropoff_zone_id": 132, "pickup_datetime": "2025-03-14T17:30:00"}
     timings = []
@@ -61,6 +63,11 @@ def test_a02_backend_latency(tmp_path, zones):
 
 
 def test_a03_data_quality_gate():
-    """AC-5: every month's reject rate is within the data quality gate."""
+    """AC-5/AC-8: every month's in-scope reject rate is within the gate and every month
+    passed the hard Great Expectations suite."""
     dq, gate = _load("data_quality.json"), _params()["validate"]["max_reject_rate"]
     assert all(m["reject_rate"] <= gate for m in dq["months"].values())
+    assert all(
+        m.get("expectations", {}).get("hard", {}).get("success", True)
+        for m in dq["months"].values()
+    )

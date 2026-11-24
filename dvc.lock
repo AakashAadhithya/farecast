@@ -34,10 +34,14 @@ stages:
       md5: c7da7ace65cc3abe73aeb01acc0b89be.dir
       size: 531414280
       nfiles: 10
+    - path: src/farecast/data/expectations.py
+      hash: md5
+      md5: 9a36ecc0c6c3e5569947c957d3be8c14
+      size: 9470
     - path: src/farecast/data/validate.py
       hash: md5
-      md5: 1da7081faef146c31e7816b9f9a9f7ce
-      size: 8750
+      md5: a7a9e6ad266ae5ecf65a0fa0b48265d4
+      size: 12311
     - path: src/farecast/spark_utils.py
       hash: md5
       md5: 92531d0cb55cb567374b8241488c05d0
@@ -57,7 +61,7 @@ stages:
         spark:
           app_name: farecast
           master: local[*]
-          driver_memory: 6g
+          driver_memory: 5g
           shuffle_partitions: 24
           local_dir: data/spark_tmp
         validate:
@@ -72,25 +76,43 @@ stages:
           allowed_rate_codes:
           - 1
           - 2
+          out_of_scope_payment_types:
+          - 0
           max_reject_rate: 0.3
+          ge_sample_rows: 100000
+          soft_expectations:
+            rider_fare_mean:
+            - 20.0
+            - 28.0
+            trip_distance_median:
+            - 1.4
+            - 2.0
+            passenger_count_mean:
+            - 1.15
+            - 1.5
     outs:
     - path: data/interim/trips
       hash: md5
-      md5: f4ab8fdc5d0d8eaf90a5abd0c41fbc9a.dir
-      size: 507483473
-      nfiles: 62
+      md5: 94cfd2237bef83b0be8bff40d9ea7195.dir
+      size: 569936516
+      nfiles: 40
+    - path: reports/data_docs
+      hash: md5
+      md5: 2fdbd161e5aed563b28eeb4837c43a68.dir
+      size: 4849338
+      nfiles: 41
     - path: reports/data_quality.json
       hash: md5
-      md5: 58669449121b5cfe2128ca6d9d0a1e94
-      size: 5456
+      md5: a0a9a65fb1ee79f6fadc98417e54429b
+      size: 9349
   featurize:
     cmd: python -m farecast.features.build_features
     deps:
     - path: data/interim/trips
       hash: md5
-      md5: f4ab8fdc5d0d8eaf90a5abd0c41fbc9a.dir
-      size: 507483473
-      nfiles: 62
+      md5: 94cfd2237bef83b0be8bff40d9ea7195.dir
+      size: 569936516
+      nfiles: 40
     - path: src/farecast/features/build_features.py
       hash: md5
       md5: 8378bfec3825f2b652f104c9f5eb1bd8
@@ -122,7 +144,7 @@ stages:
         spark:
           app_name: farecast
           master: local[*]
-          driver_memory: 6g
+          driver_memory: 5g
           shuffle_partitions: 24
           local_dir: data/spark_tmp
         split:
@@ -131,33 +153,33 @@ stages:
     outs:
     - path: data/processed/feature_artifacts
       hash: md5
-      md5: 19d1e15ca73caef8011831ae3a139543.dir
-      size: 153099
+      md5: 56dfac72fd5b5968f589fb2fddb5420f.dir
+      size: 153107
       nfiles: 4
     - path: data/processed/test.parquet
       hash: md5
-      md5: 1f76a3e48183cbf72e48b87555adeea9
-      size: 2856799
+      md5: 33e35708656c40054dfcc0516c1b0ca5
+      size: 2847486
     - path: data/processed/train.parquet
       hash: md5
-      md5: 75b0509e1a73d353c9f4a42d42571a04
-      size: 20932819
+      md5: 64e6fe7965a8a834b8d62a4c28fe6da9
+      size: 20886523
     - path: data/processed/valid.parquet
       hash: md5
-      md5: c3e6fd0889903490323b0bd4e83683c6
-      size: 2835785
+      md5: b7abbe8d81b1d9d9ae7ae03b2240c57b
+      size: 2837081
     - path: reports/feature_summary.json
       hash: md5
-      md5: 599241195a4a91d37f55682321b67784
+      md5: 9c91593b6e06b61fb3992929c48cd817
       size: 481
   prepare_incoming:
     cmd: python -m farecast.features.prepare_incoming
     deps:
     - path: data/interim/trips
       hash: md5
-      md5: f4ab8fdc5d0d8eaf90a5abd0c41fbc9a.dir
-      size: 507483473
-      nfiles: 62
+      md5: 94cfd2237bef83b0be8bff40d9ea7195.dir
+      size: 569936516
+      nfiles: 40
     - path: src/farecast/features/prepare_incoming.py
       hash: md5
       md5: 367f29f7ebfd59d8631705ddede8ae84
@@ -168,36 +190,36 @@ stages:
       size: 2050
     params:
       params.yaml:
-        data.incoming_month: 2024-06
+        data.incoming_month: 2025-01
         sample.incoming_rows: 300000
         sample.seed: 42
         spark:
           app_name: farecast
           master: local[*]
-          driver_memory: 6g
+          driver_memory: 5g
           shuffle_partitions: 24
           local_dir: data/spark_tmp
     outs:
     - path: data/processed/incoming.parquet
       hash: md5
-      md5: 53972f5ca6c1aa19abe10a0854b381e3
-      size: 4337885
+      md5: cf029c11f32ee6a4f2b6b8696addf3b2
+      size: 4306959
   train:
     cmd: python -m farecast.models.train
     deps:
     - path: data/processed/feature_artifacts
       hash: md5
-      md5: 19d1e15ca73caef8011831ae3a139543.dir
-      size: 153099
+      md5: 56dfac72fd5b5968f589fb2fddb5420f.dir
+      size: 153107
       nfiles: 4
     - path: data/processed/train.parquet
       hash: md5
-      md5: 75b0509e1a73d353c9f4a42d42571a04
-      size: 20932819
+      md5: 64e6fe7965a8a834b8d62a4c28fe6da9
+      size: 20886523
     - path: data/processed/valid.parquet
       hash: md5
-      md5: c3e6fd0889903490323b0bd4e83683c6
-      size: 2835785
+      md5: b7abbe8d81b1d9d9ae7ae03b2240c57b
+      size: 2837081
     - path: src/farecast/features/transform.py
       hash: md5
       md5: f1c10ba4205efea969408c39df8cc5cb
@@ -212,17 +234,19 @@ stages:
       size: 6666
     - path: src/farecast/models/pyfunc_model.py
       hash: md5
-      md5: 39930c0f871766d3696b020c83162e29
-      size: 4108
+      md5: 96148708f52638a5359f56df9d07a976
+      size: 4383
     - path: src/farecast/models/train.py
       hash: md5
-      md5: 2eac3e8b5821a11a69cf4a1f8984d772
-      size: 14840
+      md5: 8ae0b4f2ec8f896aba2dff7842abfd73
+      size: 17281
     params:
       params.yaml:
         train:
           experiment_name: farecast
           registered_model_name: farecast
+          challenger_alias: challenger
+          autolog: true
           candidates:
           - pair_median
           - ridge
@@ -244,93 +268,94 @@ stages:
     outs:
     - path: models/farecast_model
       hash: md5
-      md5: 8b4386eced5003229e9b3ef439c6e321.dir
-      size: 14581834
+      md5: 3435a865b80822602554d51028157542.dir
+      size: 9726999
       nfiles: 36
     - path: models/model_info.json
       hash: md5
-      md5: cff02f2097937479226c258c3b4846a4
-      size: 434
+      md5: 47a3d20b6f4ecc31fdcc130b5e2f3055
+      size: 470
     - path: reports/train_metrics.json
       hash: md5
-      md5: 6a95995b08cc2f8799d60a676be19537
-      size: 1323
+      md5: c2de0e1a588865f9bebc3e71297ff686
+      size: 1318
   evaluate:
     cmd: python -m farecast.models.evaluate
     deps:
     - path: data/processed/test.parquet
       hash: md5
-      md5: 1f76a3e48183cbf72e48b87555adeea9
-      size: 2856799
+      md5: 33e35708656c40054dfcc0516c1b0ca5
+      size: 2847486
     - path: models/farecast_model
       hash: md5
-      md5: 8b4386eced5003229e9b3ef439c6e321.dir
-      size: 14581834
+      md5: 3435a865b80822602554d51028157542.dir
+      size: 9726999
       nfiles: 36
     - path: models/model_info.json
       hash: md5
-      md5: cff02f2097937479226c258c3b4846a4
-      size: 434
+      md5: 47a3d20b6f4ecc31fdcc130b5e2f3055
+      size: 470
     - path: src/farecast/models/evaluate.py
       hash: md5
-      md5: 46b38fb7c436dc231472957fcfcbbb0a
-      size: 9376
+      md5: dcfab35bba0fbecd3df3ffd1f3775a7d
+      size: 10883
     params:
       params.yaml:
         evaluate:
-          max_fare_mae: 6.0
-          max_duration_mae: 8.0
-          min_interval_coverage: 0.7
+          max_fare_mae: 3.5
+          max_duration_mae: 5.0
+          min_interval_coverage: 0.75
           champion_alias: champion
           previous_alias: previous
+        train.challenger_alias: challenger
     outs:
     - path: reports/metrics.json
       hash: md5
-      md5: bd55a43e433c178cde70531ba7610efb
-      size: 570
+      md5: 8b238699714d5305552ce056e098f4dc
+      size: 644
     - path: reports/plots/fare_pred_vs_actual.csv
       hash: md5
-      md5: a995afaa1068f5da9f793b0ff1ff196a
-      size: 21979
+      md5: aaf530a16493039d48d40adb1e46aea3
+      size: 21975
     - path: reports/plots/mae_by_hour.csv
       hash: md5
-      md5: 1710edbff212215f95fd894c3c07a721
-      size: 225
+      md5: bd5193cb27aa3a7b5c160a9ad1c7182d
+      size: 224
     - path: reports/promotion.json
       hash: md5
-      md5: 259959a63f4dbfdcfac658f43b8f06be
-      size: 544
+      md5: b46b409bb3f8498128769158891ea6c9
+      size: 598
   drift:
     cmd: python -m farecast.monitoring.drift
     deps:
     - path: data/processed/incoming.parquet
       hash: md5
-      md5: 53972f5ca6c1aa19abe10a0854b381e3
-      size: 4337885
+      md5: cf029c11f32ee6a4f2b6b8696addf3b2
+      size: 4306959
     - path: data/processed/train.parquet
       hash: md5
-      md5: 75b0509e1a73d353c9f4a42d42571a04
-      size: 20932819
+      md5: 64e6fe7965a8a834b8d62a4c28fe6da9
+      size: 20886523
     - path: models/farecast_model
       hash: md5
-      md5: 8b4386eced5003229e9b3ef439c6e321.dir
-      size: 14581834
+      md5: 3435a865b80822602554d51028157542.dir
+      size: 9726999
       nfiles: 36
     - path: reports/metrics.json
       hash: md5
-      md5: bd55a43e433c178cde70531ba7610efb
-      size: 570
+      md5: 8b238699714d5305552ce056e098f4dc
+      size: 644
     - path: src/farecast/monitoring/drift.py
       hash: md5
-      md5: 375e178d29dce1e7703caa28da40ca87
-      size: 8950
+      md5: 545dada50ac0760dbd30ce6acee48db8
+      size: 9074
     params:
       params.yaml:
-        data.incoming_month: 2024-06
+        data.incoming_month: 2025-01
         drift:
-          psi_threshold: 0.2
-          ks_threshold: 0.05
-          max_mae_increase: 0.1
+          psi_threshold: 0.025
+          ks_threshold: 0.064
+          max_mae_increase: 0.229
           psi_bins: 10
           monitored_features:
           - pickup_hour
@@ -343,5 +368,5 @@ stages:
     outs:
     - path: reports/drift.json
       hash: md5
-      md5: c894e809af9ea039255bb28b5f2a0ffc
-      size: 1087
+      md5: 6c0c221cfd527793c16445af070dd1b4
+      size: 1144

@@ -6,9 +6,12 @@ the lowest validation MAE. The two winners are packaged together as one MLflow p
 model (``FareCastModel``), which is
 
 - saved locally to models/farecast_model (versioned by DVC), and
-- logged to MLflow and registered as a new version of the ``farecast`` model.
+- logged to MLflow and registered as a new version of the ``farecast`` model, which gets
+  the ``@challenger`` alias; the evaluate stage then compares it with ``@champion``.
 
-What gets tracked in MLflow besides the usual parameters and metrics:
+MLflow autologging for scikit-learn and LightGBM (``train.autolog``) records each
+candidate's estimator parameters and training metrics automatically. Besides autolog,
+everything below is logged by hand (models are logged manually, as one pyfunc):
 git commit and dirty flag, a fingerprint of the training data, the training window,
 the DVC pipeline run ID, validation metrics of every candidate, prediction-interval
 offsets, feature importance (table and chart), the data quality and feature reports,
@@ -36,10 +39,13 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import mlflow  # noqa: E402
+import mlflow.lightgbm  # noqa: E402
+import mlflow.sklearn  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 import pyarrow  # noqa: E402
 import sklearn  # noqa: E402
+from mlflow import MlflowClient  # noqa: E402
 from mlflow.models import infer_signature  # noqa: E402
 
 from farecast import __version__  # noqa: E402
@@ -138,6 +144,21 @@ def log_feature_importance(predictor: LightGBMPredictor, target: str, out_dir: P
     mlflow.log_artifact(str(png_path), artifact_path="feature_importance")
 
 
+def log_new_params(already: dict[str, str], params: dict[str, Any]) -> None:
+    """Log the parameters that are not on the active run yet."""
+    mlflow.log_params({k: v for k, v in params.items() if k not in already})
+
+
+def enable_autolog(enabled: bool) -> None:
+    """Autolog estimator parameters and training metrics (not models: one pyfunc is logged)."""
+    if not enabled:
+        return
+    options = {"log_models": False, "log_datasets": False, "silent": True}
+    mlflow.sklearn.autolog(**options)
+    mlflow.lightgbm.autolog(**options)
+    logger.info("MLflow autologging enabled for scikit-learn and LightGBM")
+
+
 def train_target(target, X_train, y_train, w, X_valid, y_valid, train_params) -> tuple[Any, dict]:
     """Train all candidates for one target; return the best predictor and a results table."""
     results = {}
@@ -181,9 +202,15 @@ def main(argv: list[str] | None = None) -> None:
         weights = recency_weights(train_df["age_days"], train_params["recency_half_life_days"])
 
         try:
-            mlflow.set_experiment(train_params["experiment_name"])
+            # Under `mlflow run` the project run (MLFLOW_RUN_ID) already fixes the experiment
+            # (choose it with --experiment-name); switching would make MLflow refuse the run.
+            if not os.environ.get("MLFLOW_RUN_ID"):
+                mlflow.set_experiment(train_params["experiment_name"])
+            else:
+                mlflow.get_run(os.environ["MLFLOW_RUN_ID"])  # reachability check
         except Exception as exc:  # the server is down or unreachable
             raise RegistryError(f"Cannot reach MLflow at {tracking_uri}: {exc}") from exc
+        enable_autolog(bool(train_params.get("autolog", True)))
 
         window = artifacts.meta.get("train_months", [])
         run_name = f"train-{window[0]}-to-{window[-1]}" if window else "train"
@@ -198,15 +225,20 @@ def main(argv: list[str] | None = None) -> None:
                     "train_window": ",".join(window),
                 }
             )
-            mlflow.log_params(
+            # Under `mlflow run` the project already logged its -P values (as typed, e.g. "30"),
+            # and MLflow refuses to change a logged parameter (e.g. to "30.0"): skip those.
+            already = mlflow.get_run(parent.info.run_id).data.params
+            log_new_params(
+                already,
                 {
                     "train_months": ",".join(window),
                     "train_rows": len(train_df),
                     "valid_rows": len(valid_df),
                     "recency_half_life_days": train_params["recency_half_life_days"],
                     "candidates": ",".join(train_params["candidates"]),
+                    "autolog": bool(train_params.get("autolog", True)),
                     **{f"lgbm_{k}": v for k, v in train_params["lightgbm"].items()},
-                }
+                },
             )
             for report in ("data_quality.json", "feature_summary.json"):
                 if (REPORTS_DIR / report).exists():
@@ -255,6 +287,7 @@ def main(argv: list[str] | None = None) -> None:
                     "predictors": predictors,
                     "intervals": intervals,
                     "meta": {
+                        "run_id": parent.info.run_id,  # returned with every prediction
                         "train_months": window,
                         "farecast_version": __version__,
                         "selected": {t: p.name for t, p in predictors.items()},
@@ -273,6 +306,7 @@ def main(argv: list[str] | None = None) -> None:
                 intervals,
                 artifacts,
             )
+            example_out.meta = {"run_id": parent.info.run_id}
             signature = infer_signature(
                 example, example_out.predict(None, example), params={"explain": True}
             )
@@ -300,20 +334,30 @@ def main(argv: list[str] | None = None) -> None:
             info = mlflow.pyfunc.log_model(
                 name="model", registered_model_name=registered_name, **model_kwargs
             )
+            challenger_alias = train_params.get("challenger_alias", "challenger")
+            if registered_name:
+                MlflowClient().set_registered_model_alias(
+                    registered_name, challenger_alias, str(info.registered_model_version)
+                )
             model_info = {
                 "run_id": parent.info.run_id,
                 "experiment_id": parent.info.experiment_id,
                 "model_uri": info.model_uri,
                 "registered_model_name": registered_name,
                 "model_version": str(info.registered_model_version) if registered_name else None,
+                "challenger_alias": challenger_alias if registered_name else None,
                 "train_months": window,
                 "selected_models": {t: p.name for t, p in predictors.items()},
                 "tracking_uri": tracking_uri,
             }
             logger.info(
-                "Logged model run %s, registered version %s",
+                "Logged model run %s, %s",
                 parent.info.run_id,
-                model_info["model_version"],
+                (
+                    f"registered version {model_info['model_version']} (@{challenger_alias})"
+                    if registered_name
+                    else "not registered"
+                ),
             )
 
         run.set_rows(rows_out=len(valid_df))

@@ -23,7 +23,7 @@ target-version = ["py311"]
 [tool.ruff]
 line-length = 100
 target-version = "py311"
-src = ["src", "backend", "model_server"]
+src = ["src", "backend", "model_server", "frontend"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "N"]
@@ -35,7 +35,7 @@ ignore = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src", "backend", "model_server"]
+pythonpath = ["src", "backend", "model_server", "frontend"]
 markers = [
     "spark: tests that start a local Spark session (slower)",
     "integration: tests that exercise several components together",
