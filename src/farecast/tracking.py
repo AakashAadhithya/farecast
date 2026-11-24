@@ -124,7 +124,19 @@ def git_info() -> dict[str, str]:
 
     try:
         commit = _run("rev-parse", "HEAD")
-        dirty = bool(_run("status", "--porcelain", "--untracked-files=no"))
+        # Pipeline outputs change between stages, so they do not count as uncommitted code.
+        dirty = bool(
+            _run(
+                "status",
+                "--porcelain",
+                "--untracked-files=no",
+                "--",
+                ":(top)",
+                ":(top,exclude)dvc.lock",
+                ":(top,exclude)reports",
+                ":(top,exclude)models",
+            )
+        )
         branch = _run("rev-parse", "--abbrev-ref", "HEAD")
         return {"git_commit": commit, "git_dirty": str(dirty).lower(), "git_branch": branch}
     except (subprocess.SubprocessError, FileNotFoundError):
