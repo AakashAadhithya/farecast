@@ -31,8 +31,18 @@ validate:
   min_passengers: 1
   max_passengers: 6
   allowed_rate_codes: [1, 2]          # 1 = standard metered, 2 = JFK flat fare
-  # Data quality gate: the stage fails if a month rejects more than this share.
+  # Scope: Flex Fare trips (payment_type 0) are pre-arranged, not metered, and have no
+  # passenger count or rate code. They are set aside before the rules, not rejected.
+  out_of_scope_payment_types: [0]
+  # Data quality gate: the stage fails if a month rejects (rules + exact duplicates) more
+  # than this share of its in-scope rows.
   max_reject_rate: 0.30
+  # Great Expectations checkpoint on a sample of each month's clean output.
+  ge_sample_rows: 100000
+  soft_expectations:                  # warning only; real 2024-25 months sit well inside
+    rider_fare_mean: [20.0, 28.0]     # observed 22.9-24.7 dollars
+    trip_distance_median: [1.4, 2.0]  # observed 1.60-1.72 miles
+    passenger_count_mean: [1.15, 1.50]  # observed 1.29-1.36
 
 split:
   # Time-based split at the end of the training window.

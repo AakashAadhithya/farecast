@@ -19,6 +19,7 @@ stages:
     cmd: python -m farecast.data.validate
     deps:
       - src/farecast/data/validate.py
+      - src/farecast/data/expectations.py
       - src/farecast/spark_utils.py
       - data/raw
     params:
@@ -27,6 +28,7 @@ stages:
       - validate
     outs:
       - data/interim/trips
+      - reports/data_docs               # Great Expectations Data Docs (HTML)
     metrics:
       - reports/data_quality.json:
           cache: false
