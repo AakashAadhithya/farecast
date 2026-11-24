@@ -24,3 +24,5 @@ MLFLOW_URL = _env("MLFLOW_URL", "http://localhost:5000")
 PROMETHEUS_URL = _env("PROMETHEUS_URL", "http://localhost:9090")
 MANUAL_PATH = Path(os.environ.get("MANUAL_PATH", str(DEFAULT_MANUAL)))
 REQUEST_TIMEOUT_S = float(os.environ.get("REQUEST_TIMEOUT_S", "15"))
+# True when the app itself is served over HTTPS (see frontend/start.sh).
+FRONTEND_TLS = os.environ.get("FRONTEND_TLS", "false").strip().lower() == "true"

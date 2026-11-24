@@ -75,7 +75,8 @@ every 10 seconds.
   (pre-arranged, out of scope for FareCast), how many failed a quality rule or were duplicates,
   how many clean trips remain, and whether the month passed the data checks ("hard"
   expectations must pass; "soft" ones only warn). **Open Data Docs** shows the full check results.
-- **Show the live Grafana dashboard here** embeds the monitoring dashboard in the page.
+- **Show the live Grafana dashboard here** embeds the monitoring dashboard in the page. If your
+  operator serves the app over HTTPS, this is a button that opens the dashboard in a new tab.
 
 ## Starting and stopping FareCast (operators)
 

@@ -319,3 +319,16 @@ def test_f10_dag_dot_colours_and_labels():
     dot = dag_dot(STATUS["dag"])
     assert dot.startswith("digraph pipeline") and dot.count("->") == 2
     assert 'tooltip="FeatureError: boom"' in dot and "88.7 s (ok)" in dot
+
+
+def test_f11_console_links_grafana_when_served_over_https(monkeypatch):
+    """With FRONTEND_TLS the Grafana dashboard is a link (an HTTPS page cannot embed HTTP)."""
+    from farecast_ui import config
+
+    at = page("console", FakeApi())
+    assert [t.label for t in at.toggle] == ["Show the live Grafana dashboard here"]
+    monkeypatch.setattr(config, "FRONTEND_TLS", True)
+    at = page("console", FakeApi())
+    assert not at.toggle
+    links = {b.proto.label: b.proto.url for b in at.get("link_button")}
+    assert links["Open the live Grafana dashboard"].startswith(config.GRAFANA_URL)

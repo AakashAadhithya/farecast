@@ -295,5 +295,14 @@ links[4].link_button("Data Docs", DATA_DOCS_URL, icon=":material/fact_check:")
 
 live_view()
 
-if st.toggle("Show the live Grafana dashboard here", key="show_grafana"):
+if config.FRONTEND_TLS:
+    # An HTTPS page may not embed the HTTP Grafana page (mixed content), so link to it instead.
+    st.link_button(
+        "Open the live Grafana dashboard",
+        f"{GRAFANA_DASHBOARD}?orgId=1&refresh=10s",
+        icon=":material/dashboard:",
+        key="grafana_link",
+    )
+    st.caption("This app is served over HTTPS and Grafana over HTTP, so it opens in a new tab.")
+elif st.toggle("Show the live Grafana dashboard here", key="show_grafana"):
     st.iframe(f"{GRAFANA_DASHBOARD}?orgId=1&kiosk&refresh=10s", height=900)

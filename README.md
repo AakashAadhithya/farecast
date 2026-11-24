@@ -46,7 +46,7 @@ make worker                     # in a second terminal: executes pipeline jobs a
 
 | Open | Address |
 |---|---|
-| FareCast app (estimator, pipeline console, manual) | http://localhost:8501 |
+| FareCast app (estimator, pipeline console, manual) | http://localhost:8501 (https:// with `FRONTEND_TLS=true` in .env; self-signed) |
 | API reference | http://localhost:8000/docs |
 | Data Docs (Great Expectations) | http://localhost:8000/data-docs/ |
 | MLflow | http://localhost:5000 |

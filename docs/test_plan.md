@@ -119,6 +119,7 @@ the working directory.
 | F08 | navigation | UI | app opens on the estimator |
 | F09 | REST client | loose coupling, error handling | `X-Client-Id` on every call, `X-API-Key` on admin calls, friendly messages for 401/422/connection/500 |
 | F10 | pipeline graph builder | pipeline visualisation | DOT with edges, status colours, durations and error tooltips |
+| F11 | console over HTTPS | security | with `FRONTEND_TLS` the Grafana dashboard is a link, not an iframe |
 | A01 | accuracy criteria | AC-1, AC-2, AC-3 | real test metrics meet params.yaml targets |
 | A02 | backend latency | AC-4 | p95 < 500 ms over 200 requests |
 | A03 | data quality gate | AC-5 | every month's reject rate ≤ gate |

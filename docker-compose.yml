@@ -61,6 +61,7 @@ services:
       GRAFANA_URL: http://localhost:3000
       MLFLOW_URL: http://localhost:5000
       PROMETHEUS_URL: http://localhost:9090
+      FRONTEND_TLS: ${FRONTEND_TLS:-false}   # true: HTTPS with a self-signed certificate
     ports: ["8501:8501"]
     depends_on: [backend]
 

@@ -262,4 +262,5 @@ pair_median_distance, pair_median_duration, pair_median_fare, pair_log_count`.
 | model server | `MLFLOW_TRACKING_URI`, `MODEL_NAME`, `MODEL_ALIAS`, `POLL_SECONDS`, `SERVE_WORKERS`, `SMOKE_MAX_LATENCY_S` | `farecast`, `champion`, `30`, `2` (`1` in Compose), `2` |
 | frontend | `BACKEND_URL` (REST calls), `BACKEND_PUBLIC_URL` (browser links: API docs, Data Docs) | `http://localhost:8000`, `http://localhost:8000` |
 | frontend | `GRAFANA_URL`, `MLFLOW_URL`, `PROMETHEUS_URL`, `MANUAL_PATH` | `http://localhost:3000`, `:5000`, `:9090`, `docs/user_manual.md` |
+| frontend | `FRONTEND_TLS` (HTTPS with the self-signed certificate built into the image) | `false` |
 | pipeline/worker | `MLFLOW_TRACKING_URI`, `FARECAST_API_URL`, `FARECAST_API_KEY` | `http://localhost:5000`, `http://localhost:8000` |

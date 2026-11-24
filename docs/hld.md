@@ -152,9 +152,13 @@ side evolve on its own. The tools are the ones taught in DA3408; see
   none. Secrets live in `.env`, which git ignores. The operator key is held in the Streamlit
   session only.
 - Containers run as a non-root user; the project folder is mounted read-only into the backend.
-- The app is served over plain HTTP on the VM. (The earlier nginx front end also served
-  self-signed HTTPS; with Streamlit, `server.sslCertFile`/`server.sslKeyFile` can enable TLS, and
-  a reverse proxy would be the production choice.)
+- **Optional HTTPS.** The app is served over HTTP by default. With `FRONTEND_TLS=true` (in `.env`)
+  the Streamlit container serves HTTPS on the same port with a self-signed certificate generated
+  when the image is built (`CN=localhost`; browsers show a warning to accept once). Streamlit's
+  own `server.sslCertFile`/`server.sslKeyFile` settings are used, so no extra proxy is needed;
+  for a real deployment a reverse proxy with a proper certificate would be the better choice.
+  With TLS on, the console links to Grafana instead of embedding it, because a browser blocks an
+  HTTP page inside an HTTPS one (mixed content).
 - No personal data is collected: predictions store only zones, time and fares. Streamlit and
   Great Expectations usage statistics are switched off.
 

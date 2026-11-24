@@ -83,5 +83,5 @@ Test plan, cases and acceptance criteria: `docs/test_plan.md`; report with count
 | Rollback | `POST /api/v1/model/rollback`, console button; automatic rollback after a failed smoke test |
 | Data quality checks and monitoring | validate stage rules, scope rule, duplicates, gate; Great Expectations suites and Data Docs; `reports/data_quality.json` |
 | Explainability | SHAP factor groups in every prediction |
-| Security | API key (constant-time check), operator key only in the session, non-root containers, secrets in `.env`, project mounted read-only (HTTP only since the Streamlit move; see `docs/hld.md`) |
+| Security | API key (constant-time check), operator key only in the session, non-root containers, secrets in `.env`, project mounted read-only, optional HTTPS for the app (`FRONTEND_TLS=true`, self-signed; see `docs/hld.md`) |
 | Environment parity | Docker images; MLproject environment; Conda `environment.yml`; pinned requirements |
