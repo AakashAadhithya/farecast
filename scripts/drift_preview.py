@@ -12,11 +12,12 @@ models/farecast_model and params.yaml, and prints:
 3. A preview of 2025-01, 2025-02 and 2025-03 against the current and the suggested
    thresholds, computed exactly as the drift stage does (recency-weighted baseline).
 
-Usage (from the project root):  python scripts/drift_preview.py
+Usage (from the project root):  python scripts/drift_preview.py [2025-01 2025-02 2025-03]
 """
 
 from __future__ import annotations
 
+import argparse
 import math
 
 import mlflow
@@ -129,7 +130,10 @@ def incoming_sample(interim_dir, month: str, n_rows: int, seed: int) -> pd.DataF
     ).reset_index(drop=True)
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Drift noise reference and month preview")
+    parser.add_argument("months", nargs="*", default=PREVIEW_MONTHS, help="months to preview")
+    preview_months = parser.parse_args(argv).months
     params = load_params()
     drift_p = require(params, "drift")
     processed = resolve(require(params, "data.processed_dir"))
@@ -197,7 +201,7 @@ def main() -> None:
     test_metrics = {t: {"mae": changes[t]["test"]} for t in TARGETS}
     n_rows, seed = require(params, "sample.incoming_rows"), require(params, "sample.seed") + 100
     variants = {"current": drift_p, "suggested": {**drift_p, **suggested}}
-    for month in PREVIEW_MONTHS:
+    for month in preview_months:
         incoming = incoming_sample(interim, month, n_rows, seed)
         print(f"\n{month}: {len(incoming):,} sampled clean trips")
         reports = {
