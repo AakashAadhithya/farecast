@@ -62,6 +62,7 @@ the working directory.
 | U24 | drift calibration helpers | threshold calibration | weekly blocks vs rest give KS/PSI in range; limits rounded up |
 | U25 | environment files | reproducibility | environment.yml and python_env.yaml carry requirements.txt's pins; no `-r`/`-e`; MLproject uses `PYTHONPATH=src` |
 | U26 | autolog switch | experiment tracking | sklearn and LightGBM autolog on with `log_models=False, log_datasets=False, silent=True`; off when disabled |
+| U27 | params.yaml layout | DVC experiments | no full-line comment directly after a list (DVC's `-S` rewrite would drop it) |
 | W01 | ingest-month job | worker (DVC experiments) | `dvc exp run --name job-1-ingest_month -S data.incoming_month="2025-01"`; worker does not edit params.yaml |
 | W02 | new month | worker | `-S data.available_months=[...]` added |
 | W03 | retrain job | retraining policy | `-S data.train_months=[newest N months up to incoming]`; no `-S` when already current |

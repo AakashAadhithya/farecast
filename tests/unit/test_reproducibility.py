@@ -45,3 +45,17 @@ def test_u26_autolog_switch(monkeypatch):
     train.enable_autolog(True)
     expected = {"log_models": False, "log_datasets": False, "silent": True}
     assert calls == [("sk", expected), ("lgb", expected)]
+
+
+def test_u27_params_layout_survives_dvc_exp_run():
+    """`dvc exp run -S` drops a full-line comment that directly follows a block list, so
+    params.yaml must never put one there (lists are followed by keys with inline comments)."""
+    lines = (ROOT / "params.yaml").read_text().splitlines()
+    previous = ""
+    for number, line in enumerate(lines, start=1):
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if stripped.startswith("#"):
+            assert not previous.startswith("- "), f"line {number}: comment right after a list"
+        previous = stripped

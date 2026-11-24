@@ -1,6 +1,9 @@
 # FareCast pipeline parameters.
 # Every DVC stage declares the keys it reads, so changing a value here
 # re-runs only the stages that depend on it (dvc repro).
+# Layout: the worker changes data.* with `dvc exp run -S`, which rewrites this file and drops
+# a full-line comment placed right after a list. So lists are block style and are followed
+# only by keys with inline comments, and each section ends on a plain value.
 
 data:
   raw_dir: data/raw
@@ -17,16 +20,14 @@ data:
   - 2025-01
   - 2025-02
   - 2025-03
-  # Training window: the months the current model learns from.
-  train_months:
+  train_months:                       # training window: the months the current model learns from
   - 2024-01
   - 2024-02
   - 2024-03
   - 2024-04
   - 2024-05
   - 2024-06
-  # The month treated as "new production data" and checked for drift.
-  incoming_month: 2025-01
+  incoming_month: 2025-01             # treated as "new production data" and checked for drift
 
 spark:
   app_name: farecast
@@ -45,41 +46,38 @@ validate:
   max_speed_mph: 80.0
   min_passengers: 1
   max_passengers: 6
-  allowed_rate_codes:                 # 1 = standard metered, 2 = JFK flat fare
   # Scope: Flex Fare trips (payment_type 0) are pre-arranged, not metered, and have no
   # passenger count or rate code. They are set aside before the rules, not rejected.
-  - 1
-  - 2
   out_of_scope_payment_types:
   - 0
-  # Data quality gate: the stage fails if a month rejects (rules + exact duplicates) more
-  # than this share of its in-scope rows.
-  max_reject_rate: 0.30
-  # Great Expectations checkpoint on a sample of each month's clean output.
-  ge_sample_rows: 100000
-  soft_expectations:                  # warning only; real 2024-25 months sit well inside
+  allowed_rate_codes:                 # 1 = standard metered, 2 = JFK flat fare
+  - 1
+  - 2
+  soft_expectations:                  # Great Expectations soft suite: warning only
     rider_fare_mean:                  # observed 22.9-24.7 dollars
     - 20.0
     - 28.0
     trip_distance_median:             # observed 1.60-1.72 miles
     - 1.4
     - 2.0
-    passenger_count_mean:               # observed 1.29-1.36
-
+    passenger_count_mean:             # observed 1.29-1.36
     - 1.15
     - 1.50
+  max_reject_rate: 0.30               # gate: fail if rules + duplicates reject more of a month's in-scope rows
+  ge_sample_rows: 100000              # Great Expectations checkpoint: clean rows sampled per month
+
 split:
   # Time-based split at the end of the training window.
   valid_days: 7
   test_days: 7
 
 features:
-  min_pair_count: 5                   # zone pairs seen fewer times fall back to borough pairs
   airport_zone_ids:                   # Newark, JFK, LaGuardia
-
   - 1
   - 132
   - 138
+  min_pair_count: 5                   # zone pairs seen fewer times fall back to borough pairs
+
 sample:
   seed: 42
   train_rows: 1500000
@@ -95,6 +93,9 @@ train:
   - pair_median
   - ridge
   - lightgbm
+  interval_quantiles:                 # fare/duration range shown to the user
+  - 0.1
+  - 0.9
   recency_half_life_days: 30          # recent trips weigh more; 0 disables weighting
   lightgbm:
     n_estimators: 600
@@ -106,10 +107,7 @@ train:
     objective: regression_l1
   ridge:
     alpha: 1.0
-  interval_quantiles:                 # fare/duration range shown to the user
 
-  - 0.1
-  - 0.9
 evaluate:
   # Acceptance criteria: a model failing any of these is never promoted.
   # Set from the first real-data run (test week: fare MAE $2.90, duration MAE 4.13 min,
@@ -121,20 +119,20 @@ evaluate:
   previous_alias: previous
 
 drift:
-  # Calibrated with scripts/drift_preview.py on normal 2024 data: 25% above the largest
-  # variation between one training week and the rest (PSI 0.0195, fare KS 0.0511) and
-  # above the valid-to-test-week MAE change (+18.3%).
-  psi_threshold: 0.025
-  ks_threshold: 0.064
-  max_mae_increase: 0.229             # 22.9% worse than test MAE counts as degradation
-  psi_bins: 10
-  monitored_features:
+  monitored_features:                 # model inputs checked with PSI
   - pickup_hour
   - pickup_dow
   - passenger_count
   - pu_borough
   - do_borough
   - pair_median_distance
+  psi_bins: 10                        # quantile bins for continuous features
+  # Calibrated with scripts/drift_preview.py on normal 2024 data: 25% above the largest
+  # variation between one training week and the rest (PSI 0.0195, fare KS 0.0511) and
+  # above the valid-to-test-week MAE change (+18.3%).
+  psi_threshold: 0.025
+  ks_threshold: 0.064
+  max_mae_increase: 0.229             # 22.9% worse than test MAE counts as degradation
 
 retrain:
   window_months: 6
