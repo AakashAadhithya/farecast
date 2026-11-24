@@ -28,6 +28,18 @@ Streamlit web app.
 Prerequisites: Docker with Compose and Conda (Miniforge). Java 17 comes with the Conda
 environment; alternatively install it system-wide (`sudo apt install openjdk-17-jdk-headless`).
 
+**Memory: the VM needs 16 GB of RAM.** With all services running, a retrain (Spark featurize
+plus training) does not fit in 12 GB. Measured during the full drift → retrain rehearsal
+(memory sampled every 30 s):
+
+| VM | `spark.driver_memory` | Peak used | Lowest available | Peak swap | Result |
+|---|---|---|---|---|---|
+| 12 GB | 5g | 11,050 MB | 359 MB | 4,095 MB (full) | Spark killed by the kernel OOM killer |
+| 16 GB | 4g (the setting in params.yaml) | 10,756 MB | 4,677 MB | 1,003 MB | retrain completed |
+
+On a 12 GB VM, stop Grafana and Prometheus (`docker compose stop grafana prometheus`) before a
+retrain, or run the pipeline with only MLflow up (`make mlflow`).
+
 ```bash
 # 1. Environment
 conda env create -f environment.yml && conda activate farecast   # Python 3.11, Java 17, pinned packages
