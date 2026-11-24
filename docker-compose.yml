@@ -39,7 +39,6 @@ services:
       PROJECT_DIR: /project
       BACKEND_DATA_DIR: /data
       FARECAST_API_KEY: ${FARECAST_API_KEY:?Set FARECAST_API_KEY in .env}
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,https://localhost:8443}
       AUTO_RETRAIN: ${AUTO_RETRAIN:-true}
       METRICS_PORT: "18000"
     ports: ["8000:8000", "18000:18000"]   # API, Prometheus metrics
@@ -51,15 +50,18 @@ services:
 
   frontend:
     <<: *restart
-    build: ./frontend
-    image: farecast/frontend:1.0.0
+    build:
+      context: ./frontend
+      additional_contexts:
+        docs: ./docs              # the "How to use" page shows docs/user_manual.md
+    image: farecast/frontend:2.0.0
     environment:
-      BACKEND_UPSTREAM: http://backend:8000
-      API_BASE_URL: ${API_BASE_URL:-}   # empty = same origin; nginx proxies /api/ to the backend
+      BACKEND_URL: http://backend:8000                      # REST calls from the app server
+      BACKEND_PUBLIC_URL: ${BACKEND_PUBLIC_URL:-http://localhost:8000}   # links opened by the browser
       GRAFANA_URL: http://localhost:3000
       MLFLOW_URL: http://localhost:5000
       PROMETHEUS_URL: http://localhost:9090
-    ports: ["8080:80", "8443:443"]
+    ports: ["8501:8501"]
     depends_on: [backend]
 
   prometheus:

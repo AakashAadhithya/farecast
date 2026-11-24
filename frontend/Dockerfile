@@ -1,24 +1,36 @@
-# FareCast web frontend: static pages served by nginx.
-# nginx also forwards /api/ to the backend (so the browser needs only one address)
-# and serves HTTPS with a self-signed certificate on port 443.
-FROM nginx:1.27-alpine
+# FareCast web app (Streamlit). Multi-stage build (DA3408 Module 3):
+# the builder stage installs the packages into a virtual environment, the runtime stage
+# copies only that environment onto a clean slim image and runs as a non-root user.
 
-RUN apk add --no-cache openssl \
-    && mkdir -p /etc/nginx/certs \
-    && openssl req -x509 -nodes -newkey rsa:2048 -days 825 \
-       -subj "/CN=localhost" \
-       -keyout /etc/nginx/certs/farecast.key -out /etc/nginx/certs/farecast.crt
+FROM python:3.11-slim AS builder
+ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+RUN python -m venv /opt/venv
+ENV PATH=/opt/venv/bin:$PATH
+COPY requirements.txt /tmp/requirements.txt
+RUN pip install -r /tmp/requirements.txt
 
-COPY site /usr/share/nginx/html
-COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template
-COPY docker-entrypoint.d/40-farecast-config.sh /docker-entrypoint.d/40-farecast-config.sh
-RUN chmod +x /docker-entrypoint.d/40-farecast-config.sh
-
-ENV BACKEND_UPSTREAM=http://backend:8000 \
-    API_BASE_URL="" \
+FROM python:3.11-slim
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PATH=/opt/venv/bin:$PATH \
+    BACKEND_URL=http://backend:8000 \
+    BACKEND_PUBLIC_URL=http://localhost:8000 \
     GRAFANA_URL=http://localhost:3000 \
     MLFLOW_URL=http://localhost:5000 \
-    PROMETHEUS_URL=http://localhost:9090
+    PROMETHEUS_URL=http://localhost:9090 \
+    MANUAL_PATH=/app/docs/user_manual.md
+COPY --from=builder /opt/venv /opt/venv
+RUN useradd --create-home --uid 1000 farecast
+WORKDIR /app
+COPY app.py ./
+COPY farecast_ui ./farecast_ui
+COPY views ./views
+COPY .streamlit ./.streamlit
+# The "How to use" page shows the user manual (build context "docs", see docker-compose.yml).
+COPY --from=docs user_manual.md ./docs/user_manual.md
+USER farecast
 
-EXPOSE 80 443
-HEALTHCHECK --interval=15s --timeout=3s CMD wget -qO- http://127.0.0.1/index.html > /dev/null || exit 1
+EXPOSE 8501
+HEALTHCHECK --interval=15s --timeout=3s --start-period=20s --retries=3 \
+  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health')" || exit 1
+CMD ["streamlit", "run", "app.py"]

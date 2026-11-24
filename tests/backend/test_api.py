@@ -416,3 +416,14 @@ def test_b18_stale_gauge_labels_are_removed(client, project):
     text = generate_latest(REGISTRY).decode()
     assert 'farecast_drift_psi{feature="pickup_dow"} 0.01' in text
     assert 'feature="pickup_hour"' not in text and "farecast_drift_detected 0.0" in text
+
+
+def test_b19_data_docs_served_when_built(client, project):
+    """/data-docs serves the Great Expectations site; before validate has run it is a 404."""
+    assert client.get("/data-docs/").status_code == 404
+    docs = project / "reports" / "data_docs"
+    docs.mkdir()
+    (docs / "index.html").write_text("<html><title>Data Docs</title></html>")
+    resp = client.get("/data-docs/")
+    assert resp.status_code == 200 and "Data Docs" in resp.text
+    assert client.get("/").json()["data_docs"] == "/data-docs/"

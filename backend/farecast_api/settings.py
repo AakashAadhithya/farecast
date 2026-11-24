@@ -38,11 +38,6 @@ class Settings:
         default_factory=lambda: Path(os.environ.get("BACKEND_DATA_DIR", "backend_data")).resolve()
     )
     api_key: str = field(default_factory=lambda: os.environ.get("FARECAST_API_KEY", "change-me"))
-    cors_origins: tuple[str, ...] = field(
-        default_factory=lambda: tuple(
-            o.strip() for o in os.environ.get("CORS_ORIGINS", "*").split(",") if o.strip()
-        )
-    )
     model_timeout_s: float = field(
         default_factory=lambda: float(os.environ.get("MODEL_TIMEOUT_S", "5"))
     )
