@@ -1,17 +1,17 @@
 {
   "fare": {
     "selected_model": "lightgbm",
-    "valid_mae": 2.6181,
-    "valid_rmse": 4.4481,
-    "valid_r2": 0.9362,
-    "fit_seconds": 144.81
+    "valid_mae": 2.634,
+    "valid_rmse": 4.3892,
+    "valid_r2": 0.9372,
+    "fit_seconds": 85.39
   },
   "duration": {
     "selected_model": "lightgbm",
-    "valid_mae": 3.4882,
-    "valid_rmse": 5.4821,
-    "valid_r2": 0.8216,
-    "fit_seconds": 122.44
+    "valid_mae": 3.4864,
+    "valid_rmse": 5.4363,
+    "valid_r2": 0.8223,
+    "fit_seconds": 122.03
   },
   "valid_interval_coverage": {
     "fare": 0.8004,
@@ -20,42 +20,42 @@
   "candidates": {
     "fare": {
       "pair_median": {
-        "valid_mae": 2.9449,
-        "valid_rmse": 4.8214,
-        "valid_r2": 0.9251,
+        "valid_mae": 2.9469,
+        "valid_rmse": 4.7636,
+        "valid_r2": 0.9261,
         "fit_seconds": 0.07
       },
       "ridge": {
-        "valid_mae": 2.9879,
-        "valid_rmse": 4.7384,
-        "valid_r2": 0.9276,
-        "fit_seconds": 0.31
+        "valid_mae": 2.9908,
+        "valid_rmse": 4.682,
+        "valid_r2": 0.9286,
+        "fit_seconds": 0.59
       },
       "lightgbm": {
-        "valid_mae": 2.6181,
-        "valid_rmse": 4.4481,
-        "valid_r2": 0.9362,
-        "fit_seconds": 144.81
+        "valid_mae": 2.634,
+        "valid_rmse": 4.3892,
+        "valid_r2": 0.9372,
+        "fit_seconds": 85.39
       }
     },
     "duration": {
       "pair_median": {
-        "valid_mae": 4.2492,
-        "valid_rmse": 6.8079,
-        "valid_r2": 0.7248,
-        "fit_seconds": 0.08
+        "valid_mae": 4.2367,
+        "valid_rmse": 6.7354,
+        "valid_r2": 0.7273,
+        "fit_seconds": 0.11
       },
       "ridge": {
-        "valid_mae": 4.3898,
-        "valid_rmse": 6.6396,
-        "valid_r2": 0.7383,
-        "fit_seconds": 0.19
+        "valid_mae": 4.3655,
+        "valid_rmse": 6.5608,
+        "valid_r2": 0.7412,
+        "fit_seconds": 0.96
       },
       "lightgbm": {
-        "valid_mae": 3.4882,
-        "valid_rmse": 5.4821,
-        "valid_r2": 0.8216,
-        "fit_seconds": 122.44
+        "valid_mae": 3.4864,
+        "valid_rmse": 5.4363,
+        "valid_r2": 0.8223,
+        "fit_seconds": 122.03
       }
     }
   }
