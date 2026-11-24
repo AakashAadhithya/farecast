@@ -66,9 +66,12 @@ the working directory.
 | W01 | ingest-month job | worker (DVC experiments) | `dvc exp run --name job-1-ingest_month -S data.incoming_month="2025-01"`; worker does not edit params.yaml |
 | W02 | new month | worker | `-S data.available_months=[...]` added |
 | W03 | retrain job | retraining policy | `-S data.train_months=[newest N months up to incoming]`; no `-S` when already current |
-| W04 | run pipeline with git | worker | no `-S`; commit of params.yaml + dvc.lock, then `dvc push` |
+| W04 | run pipeline with git | worker | no `-S`; commit of params.yaml + dvc.lock, then `dvc push`; no recovery after success |
 | W05 | failures | worker error handling | invalid month, unknown job type, failed experiment → PipelineJobError |
 | W06 | invalid month | input validation | ConfigError for malformed months |
+| W07 | detached HEAD | worker git safety | job refused with a clear message; nothing runs |
+| W08 | uncommitted params.yaml | worker git safety | job refused; the uncommitted edit is kept |
+| W09 | job dies mid-experiment | worker recovery | params.yaml and dvc.lock restored from HEAD, back on the starting branch, `dvc checkout --force` run |
 | M01 | smoke test passes | post-deployment check | HTTP 200, expected run ID, plausible fare, fast |
 | M02 | smoke test failures (4 cases) | post-deployment check | wrong run ID (old process), fare out of range, HTTP 500, malformed answer fail |
 | M03 | slow answer | post-deployment check | latency over the limit fails |

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import subprocess
+
 import pytest
 
 from farecast.exceptions import ConfigError, PipelineJobError
@@ -73,14 +75,6 @@ def test_w03_retrain_rolls_the_window(fake_project):
     assert commands[1] == ["dvc", "exp", "run", "--name", "job-4-retrain"]
 
 
-def test_w04_run_pipeline_and_git(fake_project):
-    """run_pipeline has no -S; with git the worker commits params.yaml + dvc.lock and pushes."""
-    _, commands, commits = fake_project
-    worker.execute({"id": 5, "job_type": "run_pipeline", "payload": {}}, use_git=True)
-    assert commands == [["dvc", "exp", "run", "--name", "job-5-run_pipeline"], ["dvc", "push"]]
-    assert commits == ["pipeline: job 5 (run_pipeline): pipeline is up to date"]
-
-
 def test_w05_failures(fake_project, monkeypatch):
     with pytest.raises(PipelineJobError, match="Invalid month"):
         worker.execute(
@@ -97,3 +91,77 @@ def test_w05_failures(fake_project, monkeypatch):
 def test_w06_invalid_month_rejected(bad):
     with pytest.raises(ConfigError):
         worker.validate_month(bad)
+
+
+def git(repo, *args):
+    return subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, check=True)
+
+
+@pytest.fixture
+def git_project(tmp_path, monkeypatch):
+    """A real git repository with committed params.yaml and dvc.lock; DVC commands faked."""
+    (tmp_path / "params.yaml").write_text(PARAMS)
+    (tmp_path / "dvc.lock").write_text("schema: '2.0'\n")
+    git(tmp_path, "init", "-q", "-b", "main")
+    git(tmp_path, "config", "user.email", "t@t")
+    git(tmp_path, "config", "user.name", "t")
+    git(tmp_path, "add", ".")
+    git(tmp_path, "commit", "-qm", "init")
+    commands, commits = [], []
+    monkeypatch.setattr(worker, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(worker, "PARAMS_PATH", tmp_path / "params.yaml")
+    monkeypatch.setattr(worker, "git_commit", lambda message, env: commits.append(message))
+    monkeypatch.setattr(
+        worker, "run_command", lambda cmd, env: (commands.append(cmd), (0, "ok"))[1]
+    )
+    return tmp_path, commands, commits
+
+
+def test_w04_run_pipeline_and_git(git_project):
+    """run_pipeline has no -S; with git the worker commits params.yaml + dvc.lock and pushes;
+    a successful job triggers no recovery."""
+    _, commands, commits = git_project
+    worker.execute({"id": 5, "job_type": "run_pipeline", "payload": {}}, use_git=True)
+    assert commands == [["dvc", "exp", "run", "--name", "job-5-run_pipeline"], ["dvc", "push"]]
+    assert commits == ["pipeline: job 5 (run_pipeline): pipeline is up to date"]
+
+
+def test_w07_detached_head_refused(git_project):
+    repo, commands, _ = git_project
+    git(repo, "checkout", "-q", "--detach")
+    with pytest.raises(PipelineJobError, match="HEAD is detached"):
+        worker.execute({"id": 9, "job_type": "run_pipeline", "payload": {}}, use_git=True)
+    assert commands == []  # nothing ran
+
+
+def test_w08_uncommitted_params_refused_and_kept(git_project):
+    """Uncommitted edits block the job and are not thrown away."""
+    repo, commands, _ = git_project
+    (repo / "params.yaml").write_text(PARAMS + "# my edit\n")
+    with pytest.raises(PipelineJobError, match="Uncommitted changes in params.yaml"):
+        worker.execute({"id": 10, "job_type": "run_pipeline", "payload": {}}, use_git=True)
+    assert commands == [] and (repo / "params.yaml").read_text().endswith("# my edit\n")
+
+
+def test_w09_failed_job_restores_files_and_branch(git_project, monkeypatch):
+    """A job that dies mid-experiment (files changed, HEAD detached) is cleaned up."""
+    repo, commands, _ = git_project
+
+    def dying_experiment(cmd, env):
+        commands.append(cmd)
+        if cmd[:3] == ["dvc", "exp", "run"]:
+            (repo / "params.yaml").write_text("data: {}\n")
+            (repo / "dvc.lock").write_text("half written\n")
+            git(repo, "checkout", "-q", "--detach")
+            return 137, "Killed"
+        return 0, "ok"
+
+    monkeypatch.setattr(worker, "run_command", dying_experiment)
+    with pytest.raises(PipelineJobError, match="exit code 137"):
+        worker.execute(
+            {"id": 11, "job_type": "ingest_month", "payload": {"month": "2025-01"}}, use_git=True
+        )
+    assert (repo / "params.yaml").read_text() == PARAMS
+    assert (repo / "dvc.lock").read_text() == "schema: '2.0'\n"
+    assert worker.current_branch() == "main"
+    assert ["dvc", "checkout", "--force"] in commands

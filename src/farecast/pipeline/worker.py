@@ -19,6 +19,11 @@ Job types:
 After a successful job the worker commits params.yaml and dvc.lock, so every automated
 retrain is reproducible from a git commit, and pushes data to the DVC remote.
 
+Git safety (when committing): a job is refused before it starts if HEAD is detached (for
+example after an interrupted experiment) or if params.yaml or dvc.lock have uncommitted
+changes. If a job fails after starting, params.yaml and dvc.lock are restored from HEAD, the
+branch the job started from is checked out again and DVC outputs are restored to match.
+
 Run it with:  python -m farecast.pipeline.worker      (or: make worker)
 """
 
@@ -114,6 +119,64 @@ def run_command(cmd: list[str], env: dict[str, str]) -> tuple[int, str]:
     return proc.wait(), "".join(lines)
 
 
+TRACKED = ["params.yaml", "dvc.lock"]
+
+
+def git(*args: str) -> subprocess.CompletedProcess:
+    """Run a git command in the project root (never raises)."""
+    return subprocess.run(["git", *args], cwd=PROJECT_ROOT, capture_output=True, text=True)
+
+
+def current_branch() -> str | None:
+    """The checked-out branch, or None when HEAD is detached."""
+    result = git("symbolic-ref", "--quiet", "--short", "HEAD")
+    return result.stdout.strip() if result.returncode == 0 else None
+
+
+def preflight() -> str | None:
+    """Refuse to start a job on a detached HEAD or with uncommitted params.yaml / dvc.lock.
+
+    Returns the branch the job starts from (None outside a git repository).
+    """
+    if git("rev-parse", "--git-dir").returncode:
+        return None
+    branch = current_branch()
+    if branch is None:
+        raise PipelineJobError(
+            "HEAD is detached (an earlier experiment may have been interrupted). "
+            "Check out the project branch (git checkout <branch>) before running jobs."
+        )
+    dirty = git("status", "--porcelain", "--", *TRACKED).stdout.rstrip()  # "XY path" lines
+    if dirty:
+        changed = ", ".join(line[3:] for line in dirty.splitlines())
+        raise PipelineJobError(
+            f"Uncommitted changes in {changed}. Commit or restore them before running jobs."
+        )
+    return branch
+
+
+def recover(branch: str | None, env: dict[str, str]) -> None:
+    """After a failed job: params.yaml and dvc.lock from HEAD, back on ``branch``, DVC
+    outputs matching dvc.lock again (best effort; every step is logged)."""
+    if git("rev-parse", "--git-dir").returncode:
+        return
+    present = [f for f in TRACKED if git("cat-file", "-e", f"HEAD:{f}").returncode == 0]
+    if present:
+        git("checkout", "HEAD", "--", *present)
+    if branch and current_branch() != branch:
+        result = git("checkout", branch)
+        if result.returncode:
+            logger.error("Could not check out %s again: %s", branch, result.stderr.strip())
+        else:
+            logger.warning("Checked out %s again after the failed job", branch)
+    code, _ = run_command(["dvc", "checkout", "--force"], env)
+    logger.warning(
+        "Restored %s from HEAD after the failed job%s",
+        " and ".join(present) or "nothing",
+        "" if code == 0 else " (dvc checkout failed; run it by hand)",
+    )
+
+
 def git_commit(message: str, env: dict[str, str]) -> None:
     """Commit params.yaml and dvc.lock if they changed (no-op outside a git repository)."""
     if subprocess.run(
@@ -154,18 +217,24 @@ def plan(job: dict[str, Any], params: dict[str, Any]) -> tuple[dict[str, Any], s
 def execute(job: dict[str, Any], use_git: bool) -> tuple[str, str]:
     """Run one job as a DVC experiment; return (summary, log tail). Raises PipelineJobError."""
     env = {**os.environ, "FARECAST_PIPELINE_RUN_ID": f"job-{job['id']}"}
+    branch = preflight() if use_git else None  # refuses before anything is changed
     try:
-        changes, message = plan(job, load_params(PARAMS_PATH))
-    except ConfigError as exc:
-        raise PipelineJobError(str(exc)) from exc
-    name = f"job-{job['id']}-{job['job_type']}"
-    code, tail = run_command(experiment_command(name, changes), env)
-    if code != 0:
-        raise PipelineJobError(f"dvc exp run failed with exit code {code}", tail)
-    if use_git:
-        git_commit(f"pipeline: job {job['id']} ({job['job_type']}): {message}", env)
-        run_command(["dvc", "push"], env)
-    return f"{message}; dvc exp run {name} succeeded", tail
+        try:
+            changes, message = plan(job, load_params(PARAMS_PATH))
+        except ConfigError as exc:
+            raise PipelineJobError(str(exc)) from exc
+        name = f"job-{job['id']}-{job['job_type']}"
+        code, tail = run_command(experiment_command(name, changes), env)
+        if code != 0:
+            raise PipelineJobError(f"dvc exp run failed with exit code {code}", tail)
+        if use_git:
+            git_commit(f"pipeline: job {job['id']} ({job['job_type']}): {message}", env)
+            run_command(["dvc", "push"], env)
+        return f"{message}; dvc exp run {name} succeeded", tail
+    except Exception:
+        if use_git:
+            recover(branch, env)
+        raise
 
 
 def main(argv: list[str] | None = None) -> None:

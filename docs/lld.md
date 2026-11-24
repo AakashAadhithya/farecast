@@ -233,6 +233,11 @@ Totals (`total_rows_in`, `total_out_of_scope`, `total_in_scope`, `total_duplicat
 After success the worker commits params.yaml and dvc.lock and runs `dvc push` (skipped with
 `--no-git`).
 
+Git safety (git mode): before a job starts, the worker fails it with a clear message if HEAD
+is detached or params.yaml / dvc.lock have uncommitted changes (nothing is touched). If a job
+fails after starting, it restores params.yaml and dvc.lock from HEAD, checks out the branch the
+job started from again and runs `dvc checkout --force` so the data outputs match dvc.lock.
+
 ### Model features (`features/transform.py`)
 Categorical: `pickup_zone_id, dropoff_zone_id, pu_borough, do_borough`. Numeric: `pickup_hour,
 pickup_dow, is_weekend, is_holiday, passenger_count, pu_is_airport, do_is_airport, same_zone,
