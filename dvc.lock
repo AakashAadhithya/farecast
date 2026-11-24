@@ -61,7 +61,7 @@ stages:
         spark:
           app_name: farecast
           master: local[*]
-          driver_memory: 5g
+          driver_memory: 4g
           shuffle_partitions: 24
           local_dir: data/spark_tmp
         validate:
@@ -73,13 +73,11 @@ stages:
           max_speed_mph: 80.0
           min_passengers: 1
           max_passengers: 6
+          out_of_scope_payment_types:
+          - 0
           allowed_rate_codes:
           - 1
           - 2
-          out_of_scope_payment_types:
-          - 0
-          max_reject_rate: 0.3
-          ge_sample_rows: 100000
           soft_expectations:
             rider_fare_mean:
             - 20.0
@@ -90,27 +88,29 @@ stages:
             passenger_count_mean:
             - 1.15
             - 1.5
+          max_reject_rate: 0.3
+          ge_sample_rows: 100000
     outs:
     - path: data/interim/trips
       hash: md5
-      md5: 94cfd2237bef83b0be8bff40d9ea7195.dir
+      md5: 3a02b0e7f9b0114c666e883a0bfbdc42.dir
       size: 569936516
       nfiles: 40
     - path: reports/data_docs
       hash: md5
-      md5: 2fdbd161e5aed563b28eeb4837c43a68.dir
-      size: 4849338
+      md5: 847996a80a500b1b658785c36271aa57.dir
+      size: 4849342
       nfiles: 41
     - path: reports/data_quality.json
       hash: md5
-      md5: a0a9a65fb1ee79f6fadc98417e54429b
-      size: 9349
+      md5: 32bec1da8adaebba1e442a3d82c36066
+      size: 9350
   featurize:
     cmd: python -m farecast.features.build_features
     deps:
     - path: data/interim/trips
       hash: md5
-      md5: 94cfd2237bef83b0be8bff40d9ea7195.dir
+      md5: 3a02b0e7f9b0114c666e883a0bfbdc42.dir
       size: 569936516
       nfiles: 40
     - path: src/farecast/features/build_features.py
@@ -124,18 +124,18 @@ stages:
     params:
       params.yaml:
         data.train_months:
-        - 2024-01
         - 2024-02
         - 2024-03
         - 2024-04
         - 2024-05
         - 2024-06
+        - 2025-01
         features:
-          min_pair_count: 5
           airport_zone_ids:
           - 1
           - 132
           - 138
+          min_pair_count: 5
         sample:
           seed: 42
           train_rows: 1500000
@@ -144,7 +144,7 @@ stages:
         spark:
           app_name: farecast
           master: local[*]
-          driver_memory: 5g
+          driver_memory: 4g
           shuffle_partitions: 24
           local_dir: data/spark_tmp
         split:
@@ -153,31 +153,31 @@ stages:
     outs:
     - path: data/processed/feature_artifacts
       hash: md5
-      md5: 56dfac72fd5b5968f589fb2fddb5420f.dir
-      size: 153107
+      md5: c3848e6a95ad119d9d1114254e4daac4.dir
+      size: 154538
       nfiles: 4
     - path: data/processed/test.parquet
       hash: md5
-      md5: 33e35708656c40054dfcc0516c1b0ca5
-      size: 2847486
+      md5: 2a71550a38801fa3bdbec24b17daa3b6
+      size: 2807124
     - path: data/processed/train.parquet
       hash: md5
-      md5: 64e6fe7965a8a834b8d62a4c28fe6da9
-      size: 20886523
+      md5: 4badc21d9d2c5eba4a07338c46fc29a5
+      size: 20906102
     - path: data/processed/valid.parquet
       hash: md5
-      md5: b7abbe8d81b1d9d9ae7ae03b2240c57b
-      size: 2837081
+      md5: d8e40ca5a78a2da7405845efd039999e
+      size: 2815849
     - path: reports/feature_summary.json
       hash: md5
-      md5: 9c91593b6e06b61fb3992929c48cd817
+      md5: 48c0c2339bbae385bb1e2bbac7748a36
       size: 481
   prepare_incoming:
     cmd: python -m farecast.features.prepare_incoming
     deps:
     - path: data/interim/trips
       hash: md5
-      md5: 94cfd2237bef83b0be8bff40d9ea7195.dir
+      md5: 3a02b0e7f9b0114c666e883a0bfbdc42.dir
       size: 569936516
       nfiles: 40
     - path: src/farecast/features/prepare_incoming.py
@@ -196,30 +196,30 @@ stages:
         spark:
           app_name: farecast
           master: local[*]
-          driver_memory: 5g
+          driver_memory: 4g
           shuffle_partitions: 24
           local_dir: data/spark_tmp
     outs:
     - path: data/processed/incoming.parquet
       hash: md5
-      md5: cf029c11f32ee6a4f2b6b8696addf3b2
-      size: 4306959
+      md5: 3c9313fa105defd6c5b7d1f20309d9bf
+      size: 4312045
   train:
     cmd: python -m farecast.models.train
     deps:
     - path: data/processed/feature_artifacts
       hash: md5
-      md5: 56dfac72fd5b5968f589fb2fddb5420f.dir
-      size: 153107
+      md5: c3848e6a95ad119d9d1114254e4daac4.dir
+      size: 154538
       nfiles: 4
     - path: data/processed/train.parquet
       hash: md5
-      md5: 64e6fe7965a8a834b8d62a4c28fe6da9
-      size: 20886523
+      md5: 4badc21d9d2c5eba4a07338c46fc29a5
+      size: 20906102
     - path: data/processed/valid.parquet
       hash: md5
-      md5: b7abbe8d81b1d9d9ae7ae03b2240c57b
-      size: 2837081
+      md5: d8e40ca5a78a2da7405845efd039999e
+      size: 2815849
     - path: src/farecast/features/transform.py
       hash: md5
       md5: f1c10ba4205efea969408c39df8cc5cb
@@ -268,32 +268,32 @@ stages:
     outs:
     - path: models/farecast_model
       hash: md5
-      md5: 6d75bd2bbc437cc82640e820c1459cd1.dir
-      size: 9732593
+      md5: 4cc3828b0e05f9d9fd8d47c0fa11fb3e.dir
+      size: 4568778
       nfiles: 36
     - path: models/model_info.json
       hash: md5
-      md5: 8a41ea3e916256131d103d1112f813c4
+      md5: 00713ba4114a92f7122e729937a995d9
       size: 470
     - path: reports/train_metrics.json
       hash: md5
-      md5: e306b82b7fd7f9c5894e1b0d8714c093
-      size: 1316
+      md5: 43af12b3e90587dcfb70bcfdb49371e2
+      size: 1314
   evaluate:
     cmd: python -m farecast.models.evaluate
     deps:
     - path: data/processed/test.parquet
       hash: md5
-      md5: 33e35708656c40054dfcc0516c1b0ca5
-      size: 2847486
+      md5: 2a71550a38801fa3bdbec24b17daa3b6
+      size: 2807124
     - path: models/farecast_model
       hash: md5
-      md5: 6d75bd2bbc437cc82640e820c1459cd1.dir
-      size: 9732593
+      md5: 4cc3828b0e05f9d9fd8d47c0fa11fb3e.dir
+      size: 4568778
       nfiles: 36
     - path: models/model_info.json
       hash: md5
-      md5: 8a41ea3e916256131d103d1112f813c4
+      md5: 00713ba4114a92f7122e729937a995d9
       size: 470
     - path: src/farecast/models/evaluate.py
       hash: md5
@@ -311,40 +311,40 @@ stages:
     outs:
     - path: reports/metrics.json
       hash: md5
-      md5: b63afd2ff5937486e5c570fee10982e2
-      size: 644
+      md5: f49c2191a49b115dcdd5b58bc2a81e71
+      size: 637
     - path: reports/plots/fare_pred_vs_actual.csv
       hash: md5
-      md5: aaf530a16493039d48d40adb1e46aea3
-      size: 21975
+      md5: d6a21670c5ac8f233c0ec7b23b3babdb
+      size: 23306
     - path: reports/plots/mae_by_hour.csv
       hash: md5
-      md5: bd5193cb27aa3a7b5c160a9ad1c7182d
-      size: 224
+      md5: 5c8fe2dcd768639359de42ffc0b1e64a
+      size: 226
     - path: reports/promotion.json
       hash: md5
-      md5: d50a544a0b769fbfc064b5f7208d5ae3
-      size: 581
+      md5: d9daf5c428a7f379b49c24589e370db5
+      size: 598
   drift:
     cmd: python -m farecast.monitoring.drift
     deps:
     - path: data/processed/incoming.parquet
       hash: md5
-      md5: cf029c11f32ee6a4f2b6b8696addf3b2
-      size: 4306959
+      md5: 3c9313fa105defd6c5b7d1f20309d9bf
+      size: 4312045
     - path: data/processed/train.parquet
       hash: md5
-      md5: 64e6fe7965a8a834b8d62a4c28fe6da9
-      size: 20886523
+      md5: 4badc21d9d2c5eba4a07338c46fc29a5
+      size: 20906102
     - path: models/farecast_model
       hash: md5
-      md5: 6d75bd2bbc437cc82640e820c1459cd1.dir
-      size: 9732593
+      md5: 4cc3828b0e05f9d9fd8d47c0fa11fb3e.dir
+      size: 4568778
       nfiles: 36
     - path: reports/metrics.json
       hash: md5
-      md5: b63afd2ff5937486e5c570fee10982e2
-      size: 644
+      md5: f49c2191a49b115dcdd5b58bc2a81e71
+      size: 637
     - path: src/farecast/monitoring/drift.py
       hash: md5
       md5: 047a317915ed107b5366435ecf76a84f
@@ -370,5 +370,5 @@ stages:
     outs:
     - path: reports/drift.json
       hash: md5
-      md5: 9608b3157b71fa095a313788decba1d4
-      size: 1218
+      md5: ec9476b7562e2fbafa0558c31c1fe469
+      size: 1164

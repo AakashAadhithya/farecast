@@ -21,12 +21,12 @@ data:
   - 2025-02
   - 2025-03
   train_months:                       # training window: the months the current model learns from
-  - 2024-01
   - 2024-02
   - 2024-03
   - 2024-04
   - 2024-05
   - 2024-06
+  - 2025-01
   incoming_month: 2025-01             # treated as "new production data" and checked for drift
 
 spark:
