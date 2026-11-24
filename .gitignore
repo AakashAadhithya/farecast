@@ -21,3 +21,6 @@ models/experiment_model/
 # Data and models are versioned by DVC, never by git
 /data/
 /models/farecast_model/
+
+# Editor settings
+.vscode/
