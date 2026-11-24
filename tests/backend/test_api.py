@@ -117,7 +117,9 @@ def project(tmp_path, zones):
 
 @pytest.fixture
 def client(project, tmp_path):
-    settings = Settings(project_dir=project, data_dir=tmp_path / "db", api_key=API_KEY)
+    settings = Settings(
+        project_dir=project, data_dir=tmp_path / "db", api_key=API_KEY, metrics_port=0
+    )
     app = create_app(settings)
     app.state.model_client = FakeModel()
     app.state.registry = FakeRegistry()
@@ -297,17 +299,29 @@ def test_b12_pipeline_status_and_dag(client):
 
 
 def test_b13_metrics_exposed_for_prometheus(client):
-    client.post("/api/v1/predict", json=TRIP)
-    text = client.get("/metrics").text
+    """Counters, histograms, Summaries (_sum/_count) and refreshed pipeline gauges."""
+    from prometheus_client import REGISTRY, generate_latest
+
+    client.post("/api/v1/predict", json=TRIP, headers={"X-Client-Id": "session-42"})
+    client.post("/api/v1/predict", json=TRIP)  # no session ID: counted by source IP
+    client.app.state.refresher.refresh_once()
+    text = generate_latest(REGISTRY).decode()
     for name in (
         "farecast_http_requests_total",
         "farecast_predicted_fare_dollars_bucket",
+        'farecast_api_calls_total{client="session-42",endpoint="/api/v1/predict"}',
+        'farecast_api_calls_total{client="testclient",endpoint="/api/v1/predict"}',
+        'farecast_request_input_bytes_count{endpoint="/api/v1/predict"}',
+        "farecast_predict_runtime_seconds_sum",
+        "farecast_predict_runtime_seconds_count",
         'farecast_drift_psi{feature="pickup_hour"} 0.31',
         "farecast_drift_detected 1.0",
         'farecast_pipeline_stage_throughput_rows_per_second{stage="validate"} 100.0',
         'farecast_model_test_mae{target="fare"} 3.1',
+        'farecast_pipeline_jobs{status="queued"} 0.0',
     ):
         assert name in text, name
+    assert client.get("/metrics").status_code == 404  # metrics live on their own port now
 
 
 def test_b14_model_client_maps_failures(monkeypatch):
@@ -371,3 +385,34 @@ def test_b16_registry_run_lookup_is_cached(monkeypatch):
     assert len(calls) == 1 and calls[0][1] == {"filter": "run_id='abc'"}
     assert calls[0][0].endswith("/model-versions/search")
     assert reg.version_for_run(None) is None
+
+
+def test_b17_metrics_server_on_separate_port(project, tmp_path):
+    """With METRICS_PORT set, /metrics is served by start_http_server on that port."""
+    import socket
+
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    settings = Settings(
+        project_dir=project, data_dir=tmp_path / "db2", api_key=API_KEY, metrics_port=port
+    )
+    app = create_app(settings)
+    app.state.model_client, app.state.registry = FakeModel(), FakeRegistry()
+    with TestClient(app):
+        text = requests.get(f"http://127.0.0.1:{port}/metrics", timeout=5).text
+    assert "farecast_drift_detected 1.0" in text and "farecast_api_calls_total" in text
+
+
+def test_b18_stale_gauge_labels_are_removed(client, project):
+    """A feature that leaves the drift report also leaves the metrics."""
+    from prometheus_client import REGISTRY, generate_latest
+
+    client.app.state.refresher.refresh_once()
+    (project / "reports" / "drift.json").write_text(
+        json.dumps({"drift_detected": False, "feature_psi": {"pickup_dow": 0.01}})
+    )
+    client.app.state.refresher.refresh_once()
+    text = generate_latest(REGISTRY).decode()
+    assert 'farecast_drift_psi{feature="pickup_dow"} 0.01' in text
+    assert 'feature="pickup_hour"' not in text and "farecast_drift_detected 0.0" in text

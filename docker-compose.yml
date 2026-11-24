@@ -41,7 +41,8 @@ services:
       FARECAST_API_KEY: ${FARECAST_API_KEY:?Set FARECAST_API_KEY in .env}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,https://localhost:8443}
       AUTO_RETRAIN: ${AUTO_RETRAIN:-true}
-    ports: ["8000:8000"]
+      METRICS_PORT: "18000"
+    ports: ["8000:8000", "18000:18000"]   # API, Prometheus metrics
     volumes:
       - ./:/project:ro          # reports, dvc.yaml, params.yaml, zone lookup (read-only)
       - backend-data:/data      # SQLite: predictions, feedback, job queue

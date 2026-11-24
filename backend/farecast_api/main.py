@@ -2,6 +2,7 @@
 
 Run locally:   uvicorn farecast_api.main:app --reload --port 8000   (from backend/)
 API docs:      http://localhost:8000/docs  (generated from the schemas)
+Metrics:       http://localhost:18000/metrics  (prometheus_client.start_http_server, METRICS_PORT)
 """
 
 from __future__ import annotations
@@ -13,18 +14,20 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, PlainTextResponse
-from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
+from fastapi.responses import JSONResponse
 
 from farecast_api import __version__
 from farecast_api.errors import APIError
 from farecast_api.logging_config import configure_logging
 from farecast_api.metrics import (
+    API_CALLS,
     BUILD_INFO,
     HTTP_LATENCY,
     HTTP_REQUESTS,
-    StatusCollector,
-    register_status_collector,
+    REQUEST_BYTES,
+    StatusRefresher,
+    client_label,
+    start_metrics_server,
 )
 from farecast_api.routers import estimates, operations
 from farecast_api.services.model_client import ModelClient
@@ -48,7 +51,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             __version__,
             settings.model_server_url,
         )
+        start_metrics_server(settings.metrics_port)
+        app.state.refresher.start()
         yield
+        app.state.refresher.stop()
         logger.info("FareCast backend stopping")
 
     app = FastAPI(
@@ -65,8 +71,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         settings.mlflow_url, settings.model_name, settings.champion_alias, settings.previous_alias
     )
     app.state.pipeline = PipelineStatus(settings.project_dir)
-    register_status_collector(
-        StatusCollector(app.state.pipeline, app.state.store, settings.live_mae_window)
+    app.state.refresher = StatusRefresher(
+        app.state.pipeline, app.state.store, settings.live_mae_window
     )
     BUILD_INFO.info({"version": __version__, "model_name": settings.model_name})
 
@@ -87,17 +93,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         elapsed = time.perf_counter() - start
         route = request.scope.get("route")
         endpoint = getattr(route, "path", "unmatched")
-        if endpoint != "/metrics":
-            HTTP_REQUESTS.labels(request.method, endpoint, str(response.status_code)).inc()
-            HTTP_LATENCY.labels(endpoint).observe(elapsed)
-            logger.info(
-                "%s %s -> %s in %.1f ms [%s]",
-                request.method,
-                request.url.path,
-                response.status_code,
-                elapsed * 1000,
-                request_id,
-            )
+        HTTP_REQUESTS.labels(request.method, endpoint, str(response.status_code)).inc()
+        HTTP_LATENCY.labels(endpoint).observe(elapsed)
+        client = client_label(
+            request.headers.get("X-Client-Id"), request.client.host if request.client else None
+        )
+        API_CALLS.labels(endpoint, client).inc()
+        if request.method == "POST":
+            REQUEST_BYTES.labels(endpoint).observe(int(request.headers.get("content-length") or 0))
+        logger.info(
+            "%s %s -> %s in %.1f ms [%s]",
+            request.method,
+            request.url.path,
+            response.status_code,
+            elapsed * 1000,
+            request_id,
+        )
         response.headers["X-Request-ID"] = request_id
         return response
 
@@ -140,10 +151,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "request_id": getattr(request.state, "request_id", None),
             },
         )
-
-    @app.get("/metrics", include_in_schema=False)
-    def metrics() -> PlainTextResponse:
-        return PlainTextResponse(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
     @app.get("/", include_in_schema=False)
     def root() -> dict:

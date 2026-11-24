@@ -11,7 +11,13 @@ from fastapi import APIRouter, Request
 
 from farecast_api.errors import InvalidInputError, NotFoundError
 from farecast_api.logging_config import configure_logging
-from farecast_api.metrics import FEEDBACK, PREDICTED_DURATION, PREDICTED_FARE, PREDICTIONS
+from farecast_api.metrics import (
+    FEEDBACK,
+    PREDICT_RUNTIME,
+    PREDICTED_DURATION,
+    PREDICTED_FARE,
+    PREDICTIONS,
+)
 from farecast_api.schemas import (
     FeedbackRequest,
     FeedbackResponse,
@@ -35,6 +41,11 @@ def list_zones(request: Request) -> list[dict]:
 @router.post("/predict", response_model=PredictResponse, summary="Estimate fare and trip time")
 def predict(body: PredictRequest, request: Request) -> PredictResponse:
     """Estimate the fare (before tip) and duration of a trip, with a range and the main factors."""
+    with PREDICT_RUNTIME.time():  # Summary: _sum = total seconds, _count = calls
+        return _predict(body, request)
+
+
+def _predict(body: PredictRequest, request: Request) -> PredictResponse:
     state = request.app.state
     start = time.perf_counter()
     pickup = state.zones.get(body.pickup_zone_id)

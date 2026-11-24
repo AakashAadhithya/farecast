@@ -16,7 +16,7 @@ RUN useradd --create-home --uid 1000 farecast && mkdir -p /data && chown farecas
 USER farecast
 
 ENV BACKEND_DATA_DIR=/data PROJECT_DIR=/project
-EXPOSE 8000
+EXPOSE 8000 18000
 HEALTHCHECK --interval=15s --timeout=3s --start-period=10s --retries=3 \
   CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/')" || exit 1
 

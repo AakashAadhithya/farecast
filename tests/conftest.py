@@ -7,6 +7,7 @@ test names match the test cases listed in docs/test_plan.md.
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -15,6 +16,7 @@ import pandas as pd
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
+os.environ.setdefault("METRICS_PORT", "0")  # never bind the backend metrics port in tests
 sys.path.insert(0, str(ROOT / "tests" / "fixtures"))
 
 from synthetic_tlc import make_month, zone_table  # noqa: E402

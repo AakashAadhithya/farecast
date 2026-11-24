@@ -50,6 +50,8 @@ class Settings:
     live_mae_window: int = field(
         default_factory=lambda: int(os.environ.get("LIVE_MAE_WINDOW", "200"))
     )
+    # Prometheus metrics are served on their own port (0 disables the server, e.g. in tests).
+    metrics_port: int = field(default_factory=lambda: int(os.environ.get("METRICS_PORT", "18000")))
 
     @property
     def reports_dir(self) -> Path:
