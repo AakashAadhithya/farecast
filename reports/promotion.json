@@ -1,0 +1,26 @@
+{
+  "decision": "promoted",
+  "reason": "no champion yet",
+  "model_version": "1",
+  "champion_version_before": null,
+  "champion_fare_mae": null,
+  "challenger_fare_mae": 2.9015,
+  "acceptance": {
+    "fare_mae": {
+      "value": 2.9015,
+      "threshold": 6.0,
+      "passed": true
+    },
+    "duration_mae": {
+      "value": 4.1266,
+      "threshold": 8.0,
+      "passed": true
+    },
+    "fare_interval_coverage": {
+      "value": 0.7731,
+      "threshold": 0.7,
+      "passed": true
+    }
+  },
+  "decided_at": "2026-11-24T09:14:31+00:00"
+}

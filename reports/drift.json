@@ -1,0 +1,56 @@
+{
+  "incoming_month": "2024-06",
+  "train_months": [
+    "2024-01",
+    "2024-02",
+    "2024-03",
+    "2024-04",
+    "2024-05",
+    "2024-06"
+  ],
+  "model_version": "1",
+  "generated_at": "2026-11-24T09:14:33+00:00",
+  "incoming_rows": 300191,
+  "feature_psi": {
+    "pickup_hour": 0.001,
+    "pickup_dow": 0.0056,
+    "passenger_count": 0.0005,
+    "pu_borough": 0.0,
+    "do_borough": 0.0001,
+    "pair_median_distance": 0.0001
+  },
+  "max_feature_psi": 0.0056,
+  "target_ks": {
+    "fare": 0.0043,
+    "duration": 0.0039
+  },
+  "target_shift": {
+    "fare": {
+      "train_median": 18.2,
+      "incoming_median": 18.2
+    },
+    "duration": {
+      "train_median": 12.533,
+      "incoming_median": 12.567
+    }
+  },
+  "performance": {
+    "fare": {
+      "incoming_mae": 2.6864,
+      "test_mae": 2.9015,
+      "mae_increase": -0.0741
+    },
+    "duration": {
+      "incoming_mae": 3.636,
+      "test_mae": 4.1266,
+      "mae_increase": -0.1189
+    }
+  },
+  "drift_detected": false,
+  "reasons": [],
+  "thresholds": {
+    "psi": 0.2,
+    "ks": 0.05,
+    "max_mae_increase": 0.1
+  }
+}
