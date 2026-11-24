@@ -207,8 +207,8 @@ Metrics on port 8001: `farecast_model_server_up`, `farecast_model_server_version
 | featurize | data/interim | `data/processed/{train,valid,test}.parquet`, `data/processed/feature_artifacts/`, `reports/feature_summary.json` | data.train_months, split, features, sample |
 | prepare_incoming | data/interim | `data/processed/incoming.parquet` | data.incoming_month |
 | train | processed sets + artifacts | `models/farecast_model/` (MLflow model), `models/model_info.json`, `reports/train_metrics.json`, MLflow run + registered version with `@challenger` | train |
-| evaluate | `models:/farecast@challenger`, `@champion`, test set | `reports/metrics.json`, `reports/promotion.json`, `reports/plots/*.csv`, registry aliases | evaluate, train.challenger_alias |
-| drift | model, train (recency-weighted resample) + incoming sets, metrics.json | `reports/drift.json`, MLflow run in `farecast-monitoring` | data.incoming_month, train.recency_half_life_days, drift |
+| evaluate | `models:/farecast@challenger`, `@champion`, test set | `reports/metrics.json`, `reports/promotion.json`, `reports/plots/*.csv`, registry aliases, version tags `validation_status`, `test_fare_mae`, `test_duration_mae` | evaluate, train.challenger_alias |
+| drift | `models:/farecast@champion` (the model in service) and its `test_fare_mae` / `test_duration_mae` tags; train (recency-weighted resample) + incoming sets. Only without a champion: local model + metrics.json | `reports/drift.json` (incl. `champion_version`, `model_source`), MLflow run in `farecast-monitoring` | data.incoming_month, train.recency_half_life_days, train.registered_model_name, evaluate.champion_alias, drift |
 
 Processed sets (Parquet) have columns `pickup_zone_id, dropoff_zone_id, pickup_datetime,
 passenger_count, trip_distance, duration_min, fare_target, month` (+ `age_days` for

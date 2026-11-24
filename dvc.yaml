@@ -126,6 +126,8 @@ stages:
     params:
       - data.incoming_month
       - train.recency_half_life_days
+      - train.registered_model_name
+      - evaluate.champion_alias
       - drift
     metrics:
       - reports/drift.json:

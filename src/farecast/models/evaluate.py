@@ -166,7 +166,11 @@ def decide_and_promote(client, info, metrics, test_df, rules, challenger_alias) 
     client.set_model_version_tag(
         name, version, "validation_status", "approved" if decision == "promoted" else "rejected"
     )
+    # The drift stage reads the champion's own test errors from these tags.
     client.set_model_version_tag(name, version, "test_fare_mae", str(challenger_mae))
+    client.set_model_version_tag(
+        name, version, "test_duration_mae", str(metrics["duration"]["mae"])
+    )
     logger.info("Model v%s %s (%s)", version, decision, reason)
 
     return {

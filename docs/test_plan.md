@@ -57,12 +57,15 @@ the working directory.
 | U19 | stage tracking | pipeline monitoring | success and failure records with rows, throughput, short error |
 | U20 | drift baseline weighting | drift after retraining | baseline resampled with training recency weights |
 | U21 | challenger alias check | champion/challenger | RegistryError if `@challenger` is not the version just trained |
-| U22 | better challenger promoted | promotion rule | old champion → `@previous`, challenger → `@champion`, `@challenger` removed |
+| U22 | better challenger promoted | promotion rule | old champion → `@previous`, challenger → `@champion`, `@challenger` removed; `test_fare_mae` and `test_duration_mae` tags set |
 | U23 | worse challenger rejected | promotion rule | `@champion` unchanged, `@challenger` kept on the rejected version |
 | U24 | drift calibration helpers | threshold calibration | weekly blocks vs rest give KS/PSI in range; limits rounded up |
 | U25 | environment files | reproducibility | environment.yml and python_env.yaml carry requirements.txt's pins; no `-r`/`-e`; MLproject uses `PYTHONPATH=src` |
 | U26 | autolog switch | experiment tracking | sklearn and LightGBM autolog on with `log_models=False, log_datasets=False, silent=True`; off when disabled |
 | U27 | params.yaml layout | DVC experiments | no full-line comment directly after a list (DVC's `-S` rewrite would drop it) |
+| U28 | drift scores the champion | drift on the model in service | `models:/farecast/<champion version>` loaded; test MAEs from its tags; version recorded |
+| U29 | no champion yet | drift fallback | local model and metrics.json used, recorded as such |
+| U30 | registry outage | drift error handling | RegistryError, no silent fallback |
 | W01 | ingest-month job | worker (DVC experiments) | `dvc exp run --name job-1-ingest_month -S data.incoming_month="2025-01"`; worker does not edit params.yaml |
 | W02 | new month | worker | `-S data.available_months=[...]` added |
 | W03 | retrain job | retraining policy | `-S data.train_months=[newest N months up to incoming]`; no `-S` when already current |

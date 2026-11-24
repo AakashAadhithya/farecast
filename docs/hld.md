@@ -125,6 +125,9 @@ side evolve on its own. The tools are the ones taught in DA3408; see
   background thread.
 - **Client label.** API calls are counted per client: the Streamlit session ID sent as
   `X-Client-Id`, or the source IP for other callers.
+- **Drift on the model in service.** The drift stage scores `models:/farecast@champion` and
+  compares its error on the new month with that version's own test error (stored as registry
+  tags by the evaluate stage), so a rejected challenger never hides or fakes degradation.
 - **Calibrated drift thresholds.** `scripts/drift_preview.py` measures how much the drift
   statistics move between normal 2024 weeks and sets each threshold 25% above the largest
   normal variation (PSI 0.025, KS 0.064, MAE increase 22.9%), instead of textbook values.

@@ -16,7 +16,13 @@ Three kinds of evidence, each compared with a threshold in params.yaml ``drift``
    (0 = identical, 1 = no overlap). We threshold the statistic, not the p-value, because with
    hundreds of thousands of rows even a meaningless shift has a tiny p-value.
 
-3. Performance drift. The model's MAE on the incoming month compared with its test MAE.
+3. Performance drift. The MAE of the model in service on the incoming month compared with
+   that model's own test MAE.
+
+The model scored is the one riders get: ``models:/farecast@champion``, with its test MAEs read
+from the version tags ``test_fare_mae`` / ``test_duration_mae`` that the evaluate stage writes.
+Only when no champion exists yet does the stage fall back to the local model
+(models/farecast_model) and reports/metrics.json.
 
 Output: reports/drift.json. The backend exports it as Prometheus gauges; an alert rule fires
 when ``drift_detected`` is 1, and Alertmanager calls the backend, which queues retraining.
@@ -32,9 +38,12 @@ from typing import Any
 import mlflow
 import numpy as np
 import pandas as pd
+from mlflow import MlflowClient
+from mlflow.exceptions import MlflowException
 from scipy.stats import ks_2samp
 
 from farecast.config import MODELS_DIR, REPORTS_DIR, load_params, require, resolve
+from farecast.exceptions import RegistryError
 from farecast.features.transform import build_model_input
 from farecast.logging_utils import get_logger
 from farecast.models.metrics import regression_metrics
@@ -81,6 +90,47 @@ def baseline_sample(train_df: pd.DataFrame, half_life: float) -> pd.DataFrame:
         # With replacement, so the sample really follows the weights (importance resampling).
         return train_df.sample(n=n, weights=weights, replace=True, random_state=0)
     return train_df.sample(n=n, random_state=0)
+
+
+def _no_such_alias(exc: MlflowException) -> bool:
+    text = str(exc)
+    return "not found" in text.lower() or "RESOURCE_DOES_NOT_EXIST" in text
+
+
+def monitored_model(client, name: str, alias: str, load=None):
+    """The model in service and its own test MAEs: ``(model, test_metrics, info)``.
+
+    ``test_metrics`` has the shape ``{"fare": {"mae": ...}, "duration": {"mae": ...}}``.
+    Falls back to the local model and reports/metrics.json only when ``@alias`` does not exist
+    (no champion yet); any other registry problem raises RegistryError.
+    """
+    load = load or mlflow.pyfunc.load_model
+    try:
+        version = client.get_model_version_by_alias(name, alias)
+    except MlflowException as exc:
+        if not _no_such_alias(exc):
+            raise RegistryError(f"Model registry unavailable: {exc}") from exc
+        with open(REPORTS_DIR / "metrics.json") as f:
+            local_metrics = json.load(f)
+        logger.warning("No @%s model yet; scoring the local model instead", alias)
+        info = {
+            "model_source": "models/farecast_model (local; no champion yet)",
+            "champion_version": None,
+            "model_version": local_metrics.get("model_version"),
+        }
+        return load(str(MODELS_DIR / "farecast_model")), local_metrics, info
+    tags = version.tags or {}
+    test_metrics = {
+        target: ({"mae": float(tags[f"test_{target}_mae"])} if f"test_{target}_mae" in tags else {})
+        for target in TARGETS
+    }
+    info = {
+        "model_source": f"models:/{name}@{alias}",
+        "champion_version": str(version.version),
+        "model_version": str(version.version),
+    }
+    logger.info("Scoring the model in service: v%s (models:/%s@%s)", version.version, name, alias)
+    return load(f"models:/{name}/{version.version}"), test_metrics, info
 
 
 def compute_drift(train_df, incoming_df, model, test_metrics, drift_p) -> dict[str, Any]:
@@ -158,6 +208,7 @@ def log_to_mlflow(report: dict[str, Any]) -> None:
                 {
                     "incoming_month": report["incoming_month"],
                     "train_months": ",".join(report["train_months"]),
+                    "champion_version": report["champion_version"],
                 }
             )
             mlflow.log_metrics({f"psi_{k}": v for k, v in report["feature_psi"].items()})
@@ -181,14 +232,17 @@ def main() -> None:
         )
         incoming_df = pd.read_parquet(processed / "incoming.parquet")
         run.set_rows(rows_in=len(train_df) + len(incoming_df))
-        with open(REPORTS_DIR / "metrics.json") as f:
-            test_metrics = json.load(f)
-        model = mlflow.pyfunc.load_model(str(MODELS_DIR / "farecast_model"))
+        mlflow.set_tracking_uri(os.environ.get("MLFLOW_TRACKING_URI", DEFAULT_TRACKING_URI))
+        model, test_metrics, info = monitored_model(
+            MlflowClient(),
+            require(params, "train.registered_model_name"),
+            require(params, "evaluate.champion_alias"),
+        )
 
         report = {
             "incoming_month": month,
             "train_months": require(params, "data.train_months"),
-            "model_version": test_metrics.get("model_version"),
+            **info,
             "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
             "incoming_rows": len(incoming_df),
             **compute_drift(train_df, incoming_df, model, test_metrics, drift_p),

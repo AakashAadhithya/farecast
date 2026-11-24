@@ -77,6 +77,8 @@ def test_u22_better_challenger_is_promoted(champion_scores):
     assert result["decision"] == "promoted" and result["champion_fare_mae"] == 3.0
     assert client.aliases == {"champion": "5", "previous": "3"}
     assert client.tags[("5", "validation_status")] == "approved"
+    assert client.tags[("5", "test_fare_mae")] == "2.9"  # read back by the drift stage
+    assert client.tags[("5", "test_duration_mae")] == "4.0"
 
 
 def test_u23_worse_challenger_keeps_its_alias(champion_scores):
