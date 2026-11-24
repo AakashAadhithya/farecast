@@ -75,6 +75,8 @@ the working directory.
 | W07 | detached HEAD | worker git safety | job refused with a clear message; nothing runs |
 | W08 | uncommitted params.yaml | worker git safety | job refused; the uncommitted edit is kept |
 | W09 | job dies mid-experiment | worker recovery | params.yaml, dvc.lock and deleted tracked reports restored from HEAD, back on the starting branch, `dvc checkout --force` run |
+| W10 | orphaned jobs | worker restart | jobs still `running` are marked `failed` with "worker restarted"; others untouched |
+| W11 | orphans before the first claim | worker restart | cleanup runs before the first claim, retried until the backend answers |
 | M01 | smoke test passes | post-deployment check | HTTP 200, expected run ID, plausible fare, fast |
 | M02 | smoke test failures (4 cases) | post-deployment check | wrong run ID (old process), fare out of range, HTTP 500, malformed answer fail |
 | M03 | slow answer | post-deployment check | latency over the limit fails |

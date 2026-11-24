@@ -234,6 +234,10 @@ Totals (`total_rows_in`, `total_out_of_scope`, `total_in_scope`, `total_duplicat
 After success the worker commits params.yaml and dvc.lock and runs `dvc push` (skipped with
 `--no-git`).
 
+Orphaned jobs: when the worker starts it marks any job still `running` as `failed` with the
+message "worker restarted" (a crashed worker never reports back, and a stuck `running` job would
+block identical jobs, including alert-triggered retrains, as duplicates). FareCast runs one worker.
+
 Git safety (git mode): before a job starts, the worker fails it with a clear message if HEAD
 is detached or params.yaml / dvc.lock have uncommitted changes (nothing is touched). If a job
 fails after starting, it restores params.yaml and dvc.lock from HEAD, checks out the branch the

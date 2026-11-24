@@ -169,3 +169,52 @@ def test_w09_failed_job_restores_files_and_branch(git_project, monkeypatch):
     assert (repo / "reports" / "feature_summary.json").read_text() == "{}\n"
     assert worker.current_branch() == "main"
     assert ["dvc", "checkout", "--force"] in commands
+
+
+class FakeBackend:
+    """Job queue endpoints of the backend, in memory."""
+
+    def __init__(self, jobs, down_once=False):
+        self.jobs, self.down_once, self.calls = jobs, down_once, []
+
+    def list_jobs(self, limit=200):
+        if self.down_once:
+            self.down_once = False
+            raise worker.requests.ConnectionError("backend starting")
+        self.calls.append("list")
+        return self.jobs
+
+    def finish(self, job_id, status, message, log_tail):
+        self.calls.append(("finish", job_id, status, message))
+
+    def claim_next(self):
+        self.calls.append("claim")
+        return None
+
+
+def test_w10_orphaned_running_jobs_marked_failed():
+    backend = FakeBackend(
+        [
+            {"id": 1, "status": "running"},
+            {"id": 2, "status": "queued"},
+            {"id": 3, "status": "succeeded"},
+            {"id": 4, "status": "running"},
+        ]
+    )
+    assert worker.fail_orphaned_jobs(backend) == [1, 4]
+    assert backend.calls == [
+        "list",
+        ("finish", 1, "failed", "worker restarted"),
+        ("finish", 4, "failed", "worker restarted"),
+    ]
+
+
+def test_w11_worker_clears_orphans_before_its_first_claim(monkeypatch):
+    """At start-up (even if the backend is not up yet) orphans are cleared before claiming."""
+    backend = FakeBackend([{"id": 7, "status": "running"}], down_once=True)
+    monkeypatch.setattr(worker, "BackendClient", lambda api, key: backend)
+    monkeypatch.setattr(worker.time, "sleep", lambda s: None)
+    worker.main(["--once", "--no-git"])  # first round: backend down, nothing claimed
+    assert backend.calls == []
+    worker.main(["--once", "--no-git"])
+    assert backend.calls == ["list", ("finish", 7, "failed", "worker restarted"), "claim"]

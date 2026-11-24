@@ -19,6 +19,10 @@ Job types:
 After a successful job the worker commits params.yaml and dvc.lock, so every automated
 retrain is reproducible from a git commit, and pushes data to the DVC remote.
 
+Orphaned jobs: at start-up the worker marks any job still "running" (left by a worker that
+crashed) as failed with "worker restarted", so it no longer blocks new or alert-triggered
+jobs as a duplicate. FareCast runs a single worker.
+
 Git safety (when committing): a job is refused before it starts if HEAD is detached (for
 example after an interrupted experiment) or if params.yaml or dvc.lock have uncommitted
 changes. If a job fails after starting, params.yaml and dvc.lock are restored from HEAD, the
@@ -95,6 +99,16 @@ class BackendClient:
         resp.raise_for_status()
         return resp.json()
 
+    def list_jobs(self, limit: int = 200) -> list[dict[str, Any]]:
+        resp = requests.get(
+            f"{self.base_url}/api/v1/pipeline/jobs",
+            params={"limit": limit},
+            headers=self.headers,
+            timeout=10,
+        )
+        resp.raise_for_status()
+        return resp.json()
+
     def finish(self, job_id: int, status: str, message: str, log_tail: str) -> None:
         resp = requests.post(
             f"{self.base_url}/api/v1/pipeline/jobs/{job_id}/complete",
@@ -103,6 +117,20 @@ class BackendClient:
             timeout=10,
         )
         resp.raise_for_status()
+
+
+def fail_orphaned_jobs(client: BackendClient) -> list[int]:
+    """Mark jobs left "running" by a previous worker as failed ("worker restarted").
+
+    A worker that crashed or was killed mid-job never reports back, so its job would stay
+    "running" for ever and block identical jobs (including alert-triggered retrains) as
+    duplicates. FareCast runs one worker, so at start-up nothing can legitimately be running.
+    """
+    orphans = [j["id"] for j in client.list_jobs() if j.get("status") == "running"]
+    for job_id in orphans:
+        client.finish(job_id, "failed", "worker restarted", "")
+        logger.warning("Job %s was still running from a previous worker; marked failed", job_id)
+    return orphans
 
 
 def run_command(cmd: list[str], env: dict[str, str]) -> tuple[int, str]:
@@ -259,8 +287,12 @@ def main(argv: list[str] | None = None) -> None:
 
     client = BackendClient(args.api, args.api_key)
     logger.info("Worker polling %s every %.0fs", args.api, args.poll_seconds)
+    orphans_checked = False
     while True:
         try:
+            if not orphans_checked:  # before the first claim, once the backend answers
+                fail_orphaned_jobs(client)
+                orphans_checked = True
             job = client.claim_next()
         except requests.RequestException as exc:
             logger.warning("Backend not reachable (%s); retrying", exc)
