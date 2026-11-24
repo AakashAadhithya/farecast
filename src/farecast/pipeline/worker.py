@@ -22,7 +22,8 @@ retrain is reproducible from a git commit, and pushes data to the DVC remote.
 Git safety (when committing): a job is refused before it starts if HEAD is detached (for
 example after an interrupted experiment) or if params.yaml or dvc.lock have uncommitted
 changes. If a job fails after starting, params.yaml and dvc.lock are restored from HEAD, the
-branch the job started from is checked out again and DVC outputs are restored to match.
+branch the job started from is checked out again, git-tracked reports the failed run deleted
+are restored and DVC outputs are restored to match dvc.lock.
 
 Run it with:  python -m farecast.pipeline.worker      (or: make worker)
 """
@@ -163,6 +164,12 @@ def recover(branch: str | None, env: dict[str, str]) -> None:
     present = [f for f in TRACKED if git("cat-file", "-e", f"HEAD:{f}").returncode == 0]
     if present:
         git("checkout", "HEAD", "--", *present)
+    # DVC deletes a stage's outputs when the stage starts; bring back git-tracked reports it
+    # deleted (files it rewrote are left alone: they may be valid results of earlier stages).
+    deleted = git("ls-files", "--deleted", "--", "reports", "models").stdout.split()
+    if deleted:
+        git("checkout", "HEAD", "--", *deleted)
+        present += deleted
     if branch and current_branch() != branch:
         result = git("checkout", branch)
         if result.returncode:

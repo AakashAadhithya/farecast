@@ -102,6 +102,8 @@ def git_project(tmp_path, monkeypatch):
     """A real git repository with committed params.yaml and dvc.lock; DVC commands faked."""
     (tmp_path / "params.yaml").write_text(PARAMS)
     (tmp_path / "dvc.lock").write_text("schema: '2.0'\n")
+    (tmp_path / "reports").mkdir()
+    (tmp_path / "reports" / "feature_summary.json").write_text("{}\n")
     git(tmp_path, "init", "-q", "-b", "main")
     git(tmp_path, "config", "user.email", "t@t")
     git(tmp_path, "config", "user.name", "t")
@@ -152,6 +154,7 @@ def test_w09_failed_job_restores_files_and_branch(git_project, monkeypatch):
         if cmd[:3] == ["dvc", "exp", "run"]:
             (repo / "params.yaml").write_text("data: {}\n")
             (repo / "dvc.lock").write_text("half written\n")
+            (repo / "reports" / "feature_summary.json").unlink()  # DVC clears outputs first
             git(repo, "checkout", "-q", "--detach")
             return 137, "Killed"
         return 0, "ok"
@@ -163,5 +166,6 @@ def test_w09_failed_job_restores_files_and_branch(git_project, monkeypatch):
         )
     assert (repo / "params.yaml").read_text() == PARAMS
     assert (repo / "dvc.lock").read_text() == "schema: '2.0'\n"
+    assert (repo / "reports" / "feature_summary.json").read_text() == "{}\n"
     assert worker.current_branch() == "main"
     assert ["dvc", "checkout", "--force"] in commands
