@@ -16,8 +16,9 @@ data:
 spark:
   app_name: farecast
   master: local[*]
-  driver_memory: 4g
+  driver_memory: 6g
   shuffle_partitions: 24
+  local_dir: data/spark_tmp           # Spark scratch space (shuffle, spills); /tmp is RAM-backed here
 
 validate:
   # Business rules for a usable trip record.
