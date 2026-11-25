@@ -1,0 +1,47 @@
+# Commit hashes before and after 2026-11-25, when the commit messages of this repository were
+# edited (history rewritten; file contents unchanged). Logs and runs made before that date show the
+# old hash; MLflow runs keep it in the tag git_commit_original.
+# old     new      date              subject
+77ff70a 510c9a6  2026-11-24 13:37 FareCast initial version
+7786390 9c9ab86  2026-11-24 14:32 Fix frontend health check: use 127.0.0.1 (localhost resolves to ::1, nginx listens on IPv4 only)
+bff7e19 d624a07  2026-11-24 14:34 Spark: 6g driver memory, scratch space in data/spark_tmp (spark.local_dir)
+60164fa 85d1f97  2026-11-24 14:34 git_info: ignore dvc.lock, reports/ and models/ in the dirty check
+701554d 9a40d32  2026-11-24 14:55 Real-data pipeline run
+e8f85a7 df70444  2026-11-24 15:35 Group 1: data quality - Flex Fare scope rule, dedup, Great Expectations
+7071bdc ae63698  2026-11-24 15:37 Group 2: MLflow autolog, @challenger alias, model_run_id traceability
+a59d1d3 c3d033d  2026-11-24 15:38 Group 3: model server post-deploy smoke test with automatic rollback
+03a923d 2057ff3  2026-11-24 15:42 Group 4: monitoring - plain gauges, Summaries, client counter, metrics port, dashboard
+a6aeafe 7c9da52  2026-11-24 15:43 Group 3 follow-up: model server tests use a fake MLflow client (no stray mlflow.db)
+8fa6bf1 091e42e  2026-11-24 15:50 Group 5: Streamlit frontend replaces nginx + HTML; backend serves Data Docs
+75b547a 34fa54a  2026-11-24 15:52 Group 6: worker runs every job as a DVC experiment (dvc exp run -S)
+1f87dc1 7e87a96  2026-11-24 16:03 Group 7: Conda environment.yml; explicit MLproject environment
+f1158d5 b64055f  2026-11-24 16:06 Group 8: multi-stage Dockerfiles for backend and model server
+0720c97 f212d07  2026-11-24 16:08 Group 9: evaluate thresholds; drift thresholds calibrated on normal 2024 data
+f1b9cb9 59c22af  2026-11-24 16:08 Group 10: spark.driver_memory 5g
+05f0f77 9b868e4  2026-11-24 16:08 Group 11: importing farecast_api.main creates no files; backend_data/ removed
+c57c312 36002c8  2026-11-24 16:15 Group 12: tests and docs for the course alignment
+e9187c2 fe1993f  2026-11-24 16:25 Real-data pipeline run (course alignment)
+d642ce3 c6f7d12  2026-11-24 16:27 pipeline: job 1 (ingest_month): incoming month 2024-06 -> 2025-01
+67f9f0b 5f3c3f4  2026-11-24 16:36 params.yaml: layout that survives repeated dvc exp run -S rewrites
+71a74ce e83d48a  2026-11-24 16:36 Drift report for 2025-01 (job 1): duration KS 0.0687 > 0.064
+8f424fb fbc8684  2026-11-24 16:37 Merge branch 'course-alignment': align FareCast with DA3408
+397c61a 00c0cd9  2026-11-24 16:37 Test report: 88 passed on master after the course-alignment merge
+b9195ad ff79161  2026-11-24 19:26 Worker git safety: refuse on detached HEAD or uncommitted params; recover after failures
+34c64dc 6b8f546  2026-11-24 19:27 Drift scores the model in service (@champion) against its own test MAE
+b1056de 9ddc40a  2026-11-24 19:28 Flex Fare share per month: gauge farecast_out_of_scope_share{month} and Grafana panel
+73a8eaa 0f97862  2026-11-24 19:32 Optional HTTPS for the Streamlit app (FRONTEND_TLS, default off)
+028d5a2 f5c689c  2026-11-24 19:33 Reset params to the original plan: train 2024-01..06, monitor 2024-06
+9055a45 8e2ddbe  2026-11-24 19:39 Clean-slate pipeline run: v1 trained with the current code and promoted
+0c2be6c 66e1cb7  2026-11-24 19:40 pipeline: job 1 (ingest_month): incoming month 2024-06 -> 2025-01
+e483eb9 389e859  2026-11-25 00:46 Worker recovery also restores git-tracked reports the failed run deleted
+ed88b52 1b3d5ec  2026-11-25 00:46 Spark driver_memory 4g: 5g was OOM-killed during the rehearsal retrain
+941ac45 9b4fd97  2026-11-25 00:53 pipeline: job 3 (retrain): train window -> 2024-02..2025-01
+291c72e 90550fa  2026-11-25 00:55 Rehearsal retrain outputs (job 3): v2 promoted on the 2025-01 test week
+de1adc0 602558b  2026-11-25 00:55 Test report: 95 passed
+f439ad3 43886ab  2026-11-25 01:11 Worker marks orphaned running jobs as failed on start-up ("worker restarted")
+537a804 230afca  2026-11-25 01:11 README: the VM needs 16 GB RAM (12 GB runs out during retraining), with measured peaks
+8ced916 06e4ffe  2026-11-25 01:12 Ignore .vscode/ (editor settings)
+2638b30 9d18a84  2026-11-25 01:13 Test report: 97 passed
+ae49877 be50130  2026-11-25 02:14 drift_preview.py: take the months to preview as arguments
+ab14455 4266831  2026-11-25 02:14 Final project report (LaTeX) with sources, figures and generated tables
+ec90cb1 26b932a  2026-11-25 13:27 Report: add WSAI logo to the title page

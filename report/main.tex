@@ -150,7 +150,7 @@ Expectations results.
 
 \begin{table}[htbp]
 \centering
-% Source: report/sources/raw_files.txt, data_quality_before_scope_rule.json (commit 701554d), v2_data_quality.json
+% Source: report/sources/raw_files.txt, data_quality_before_scope_rule.json (commit 9a40d32), v2_data_quality.json
 \fittable{tables/quality.tex}
 \caption{Raw files and data quality per month before and after the scope rule. ``Old rules'' is the first
 real-data run (Flex Fare rows counted as null fields, rate over all rows); the other columns are
@@ -324,7 +324,7 @@ a local DVC remote. Automated jobs are DVC experiments: the worker runs, for exa
 prepare\_incoming and drift) or
 \path{dvc exp run --name job-3-retrain -S data.train_months=[...]} (re-runs featurize, train,
 evaluate and drift), then commits \texttt{params.yaml} and \texttt{dvc.lock} (commits
-\texttt{0c2be6c} and \texttt{941ac45} in the rehearsal). Before each job the worker refuses to start
+\texttt{66e1cb7} and \texttt{9b4fd97} in the rehearsal). Before each job the worker refuses to start
 on a detached HEAD or with uncommitted parameters; after a failed job it restores both files and the
 branch; at start-up it marks jobs left ``running'' by a crashed worker as failed.
 
@@ -374,7 +374,7 @@ criterion and its fare MAE is not higher than the champion's; the old champion k
 \fittable{tables/registry.tex}
 \caption{Registered versions with their training run, git commit and tags. v2's run is marked dirty
 because \texttt{dvc exp run -S} writes the new window into \texttt{params.yaml} before training and
-the worker commits it afterwards (\texttt{941ac45}); the file is also logged with the run.}
+the worker commits it afterwards (\texttt{9b4fd97}); the file is also logged with the run.}
 \label{tab:registry}
 \end{table}
 
@@ -482,7 +482,7 @@ includes the new month the check clears.
 \texttt{scripts/drift\_preview.py} (read-only) measures how much the statistics move on normal 2024
 data: each 7-day block of the training sample against the rest of it, and the change of MAE from the
 validation week to the test week. Table~\ref{tab:noise} shows the run for this report, made against
-the pipeline state of v1 (commit \texttt{9055a45}; the full weekly table is in
+the pipeline state of v1 (commit \texttt{8e2ddbe}; the full weekly table is in
 Table~\ref{tab:noiseweeks}). The limits in use were set from an earlier run of the same script
 (\texttt{params.yaml} records its maxima: PSI 0.0195, fare KS 0.0511, MAE change +18.3\%) on the
 previous training sample; the run for this report gives slightly lower maxima and would suggest
@@ -543,16 +543,16 @@ the VM, now with 16~GB.
 Time (IST) & Event \\
 \midrule
 24 Nov 19:40:33 & Console: ``Check this month for drift'', 2025-01. Job 1 runs \texttt{dvc exp run -S data.incoming\_month="2025-01"}. \\
-19:40:40 & Drift stage scores v1 (\texttt{@champion}): drift detected, trip-time KS 0.0687 $>$ 0.064. Worker commits (\texttt{0c2be6c}). \\
+19:40:40 & Drift stage scores v1 (\texttt{@champion}): drift detected, trip-time KS 0.0687 $>$ 0.064. Worker commits (\texttt{66e1cb7}). \\
 19:41:00--19:41:26 & \texttt{DataDriftDetected} pending, then firing; Alertmanager calls the backend, which queues retrain job 2. \\
 19:41:31 & Job 2 starts \texttt{dvc exp run -S data.train\_months=[2024-02 \dots{} 2025-01]}. \\
 19:41:58 & Memory log: 359 MB available, swap full (4,095 MB). \\
 19:42:03 & Kernel out-of-memory killer stops the Spark JVM (5.2 GB resident). The VM stops at 19:43:53. \\
-25 Nov 00:43:57 & VM up again (16 GB). 00:46:08: worker recovery restores \texttt{params.yaml}, \texttt{dvc.lock} and \texttt{reports/feature\_summary.json}; Spark driver set to 4~GB (\texttt{ed88b52}). \\
+25 Nov 00:43:57 & VM up again (16 GB). 00:46:08: worker recovery restores \texttt{params.yaml}, \texttt{dvc.lock} and \texttt{reports/feature\_summary.json}; Spark driver set to 4~GB (\texttt{1b3d5ec}). \\
 00:48:56 & Console: ``Retrain on newest data'' queues job 3; it starts at 00:49:01. \\
 00:50:19 -- 00:53:29 & validate (75.7 s), featurize (36.7 s), prepare\_incoming (4.3 s), train (145.0 s): v2 registered as \texttt{@challenger}. \\
 00:53:36 & Evaluate: v2 promoted (fare MAE 2.392 $\le$ champion 2.423 on the same test week). \\
-00:53:40 & Drift stage scores v2: no drift on 2025-01. Worker commits (\texttt{941ac45}). \\
+00:53:40 & Drift stage scores v2: no drift on 2025-01. Worker commits (\texttt{9b4fd97}). \\
 00:53:43 -- 00:53:49 & Model server sees \texttt{@champion} move to v2, restarts, smoke test passes (fare \$86.09, 17 ms). \\
 00:53:51 & Alertmanager reports \texttt{DataDriftDetected} resolved. \\
 00:54:19 -- 00:54:26 & Console rollback: \texttt{@champion} back to v1, model server reloads, smoke test passes (24 ms). \\
@@ -732,8 +732,8 @@ are generated from them by \texttt{report/make\_tables.py}.
 \toprule
 File & Content \\
 \midrule
-\texttt{v1\_*.json}, \texttt{v2\_*.json} & pipeline reports of the v1 run (commit \texttt{9055a45}) and of the retrain (job 3) \\
-\path{data_quality_before_scope_rule.json} & data quality report of the first real-data run (commit \texttt{701554d}) \\
+\texttt{v1\_*.json}, \texttt{v2\_*.json} & pipeline reports of the v1 run (commit \texttt{8e2ddbe}) and of the retrain (job 3) \\
+\path{data_quality_before_scope_rule.json} & data quality report of the first real-data run (commit \texttt{9a40d32}) \\
 \texttt{inspect\_rejections.txt} & \texttt{python scripts/inspect\_rejections.py 2024-01 2025-03} \\
 \texttt{drift\_preview.txt} & \texttt{python scripts/drift\_preview.py 2025-01 2025-02 2025-03} against the v1 pipeline state \\
 \texttt{pipeline\_runs\_job3.jsonl} & stage records of the retrain from \texttt{reports/pipeline\_runs.jsonl} \\
@@ -741,6 +741,7 @@ File & Content \\
 \texttt{rehearsal\_timeline.txt} & log lines of the rehearsal (pipeline, kernel, containers, job queue, Prometheus) \\
 \texttt{memory\_rehearsal\_*.log} & \texttt{free -h} / \texttt{free -m} every 30 s during the two retrain attempts \\
 \texttt{v1\_vs\_v2\_test\_week.txt}, \texttt{latency\_run.txt}, \texttt{predict\_example.json} & runs against the live system \\
+\texttt{commit\_map.txt} & old and new commit hashes; the commit messages were edited on 25 November 2026, so logs and MLflow runs from before show the old hash (kept in MLflow as \texttt{git\_commit\_original}) \\
 \texttt{metrics\_types.txt}, \texttt{environment.txt}, \texttt{test\_report.md}, \texttt{lint.txt}, \texttt{raw\_files.txt}, \texttt{dvc\_dag.dot} & metric types, versions, tests, lint, raw files, DVC graph \\
 \bottomrule
 \end{tabularx}\par}

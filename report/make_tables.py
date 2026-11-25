@@ -99,7 +99,7 @@ for m in MONTHS:
 rows.append(
     f"\\textbf{{All}} & {sum(mb.values()):.1f} & {n(dq2['total_rows_in'])} & {pct(dq0['overall_reject_rate'])} & {pct(dq2['total_out_of_scope'] / dq2['total_rows_in'])} & {pct(dq2['overall_reject_rate'])} & {dq2['total_duplicates_removed']} & {n(dq2['total_rows_out'])} & & "
 )
-write("quality", "report/sources/raw_files.txt (file sizes), data_quality_before_scope_rule.json (commit 701554d), v2_data_quality.json (rows_in, current rules)",
+write("quality", "report/sources/raw_files.txt (file sizes), data_quality_before_scope_rule.json (commit 9a40d32), v2_data_quality.json (rows_in, current rules)",
       table("lrrrrrrrcc", "Month & \\makecell{File\\\\(MB)} & Raw rows & \\makecell{Rejected\\\\(old rules,\\\\all rows)} & \\makecell{Flex Fare\\\\share} & \\makecell{Rejected\\\\(in-scope\\\\rows)} & Dups & Clean rows & \\makecell{GE\\\\hard} & \\makecell{GE\\\\soft}", rows))
 
 # --- 5. pipeline stages (job-3) ------------------------------------------------------------

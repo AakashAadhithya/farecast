@@ -1,4 +1,4 @@
-# FARECAST_PROJECT_ROOT=<worktree of commit 9055a45: v1, train 2024-01..06> python scripts/drift_preview.py 2025-01 2025-02 2025-03   (run 2026-11-25 01:36:54, script from 2638b30)
+# FARECAST_PROJECT_ROOT=<worktree of commit 8e2ddbe: v1, train 2024-01..06> python scripts/drift_preview.py 2025-01 2025-02 2025-03   (run 2026-11-25 01:36:54, script from 9d18a84)
 ==============================================================================
 1. Noise reference: normal 2024 data
 ==============================================================================

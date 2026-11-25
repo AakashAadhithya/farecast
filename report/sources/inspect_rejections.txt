@@ -1,4 +1,4 @@
-# python scripts/inspect_rejections.py 2024-01 2025-03   (run 2026-11-25 01:36:48, project at 2638b30)
+# python scripts/inspect_rejections.py 2024-01 2025-03   (run 2026-11-25 01:36:48, project at 9d18a84)
 
 === yellow_tripdata_2024-01.parquet: 2,964,624 rows, 140,162 with a null required field (4.7%)
 Null count per column, within those rows:
